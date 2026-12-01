@@ -497,6 +497,69 @@ html, body {
   pointer-events: none;
 }
 
+/* 玩偶与礼盒戳一戳 1.5 秒星空微字浮层 */
+.whisper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.charm-whisper {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: clamp(12px, 1.15vw, 13.5px);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  background: rgba(30, 19, 29, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: none;
+  animation: whisperFloatFade 1.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.charm-whisper.is-twinkle {
+  color: #fff6da;
+  border: 1px solid rgba(255, 224, 142, 0.58);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), 0 0 18px rgba(255, 212, 118, 0.36);
+}
+
+.charm-whisper.is-linabell {
+  color: #fff0f6;
+  border: 1px solid rgba(255, 176, 208, 0.64);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), 0 0 20px rgba(248, 146, 190, 0.42);
+}
+
+.charm-whisper.is-gift {
+  color: #fff4ec;
+  border: 1px solid rgba(255, 204, 172, 0.58);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), 0 0 18px rgba(250, 178, 152, 0.38);
+}
+
+@keyframes whisperFloatFade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -35%) scale(0.82);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1.03);
+  }
+  74% {
+    opacity: 1;
+    transform: translate(-50%, -140%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -172%) scale(0.96);
+  }
+}
+
 /* 球星专属进球庆祝顶部流光横幅 */
 .goal-banner {
   position: fixed;

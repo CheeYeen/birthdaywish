@@ -204,6 +204,24 @@ window.MusicBox = (function () {
     });
   }
 
+  // 戳一戳星星人 / 琳娜贝儿 / 丝带礼盒的 Q 弹俏皮八音盒跳跳音
+  function playCharmBounce(style) {
+    const c = ensureContext();
+    if (!c) return;
+    const now = c.currentTime + 0.008;
+    let notes;
+    if (style === "linabell") {
+      notes = [698.46, 880.00, 1046.50, 1396.91]; // 甜美暖粉 F 大七跳跃音
+    } else if (style === "gift") {
+      notes = [783.99, 987.77, 1174.66, 1567.98]; // 欢快拆礼盒 G 大调上行音
+    } else {
+      notes = [1046.50, 1567.98, 2093.00];        // 清脆高音小星星闪烁跳音
+    }
+    notes.forEach(function (f, i) {
+      pluckMusicBoxPin(f, now + i * 0.044, 0.36);
+    });
+  }
+
   // Haaland #9 vs Olise #17 两套截然不同的专属庆祝音效
   function playGoalCelebration(player) {
     const c = ensureContext();
@@ -275,6 +293,7 @@ window.MusicBox = (function () {
     stop: stop,
     toggle: toggle,
     playSparkleChime: playSparkleChime,
+    playCharmBounce: playCharmBounce,
     playGoalCelebration: playGoalCelebration,
     get isPlaying() { return isPlaying; }
   };

@@ -449,10 +449,131 @@
   // ==================== 4. 樱花粉星尘拖尾 + Haaland #9 / Olise #17 双专属进球庆典特效引擎 ====================
   const trailCanvas = document.getElementById("trail-canvas");
   const trailCtx = trailCanvas.getContext("2d");
+  const elWhisperLayer = document.getElementById("whisper-layer");
   const elGoalBanner = document.getElementById("goal-banner");
   const trailParticles = [];
   const shockwaves = [];
   let goalBannerTimer = null;
+  let giftWhisperCursor = 0;
+
+  const DEFAULT_WHISPERS = {
+    charm1: "汪汪！捕捉今日份闪亮好运 ⭐",
+    charm2: "咔嚓 📸 定格最可爱的寿星！",
+    charm3: "裹紧小星毯，烦恼统统退散 ✨",
+    charm4: "嘎嘎欢呼！新的一岁冲鸭 🐤⭐",
+    charm5: "寄出一封装满星光的生日情书 💌",
+    charm6: "今日甜度 100% 莓烦恼 🍓✨",
+    linabell1: "小侦探发现：最甜的寿星在这里 🌸💗",
+    linabell2: "放大镜认证：新岁快乐与偏爱翻倍 🔍💖",
+    topStar: "闭上眼许个愿吧，星星都听见啦 🌟",
+    gifts: [
+      "拆开一份新岁暴富与开心 🎁✨",
+      "好运正在派送中，请寿星签收 🎀",
+      "愿你永远被温柔、鲜花与热爱包围 💖",
+      "心想事成 Buff 已叠满 🎂🎉",
+      "今日限定魔法：所有愿望即刻兑现 🪄✨"
+    ]
+  };
+
+  function getCharmWhisperText(key) {
+    const cw = CFG.charmWhispers || {};
+    if (key === "gift") {
+      const list = (Array.isArray(cw.gifts) && cw.gifts.length > 0) ? cw.gifts : DEFAULT_WHISPERS.gifts;
+      const msg = list[giftWhisperCursor % list.length];
+      giftWhisperCursor++;
+      return msg;
+    }
+    return (cw[key] && String(cw[key]).trim()) ? cw[key] : (DEFAULT_WHISPERS[key] || "愿你今天闪闪发光 ✨");
+  }
+
+  function spawnCharmWhisper(x, y, text, style) {
+    if (!elWhisperLayer || !text) return;
+    while (elWhisperLayer.children.length >= 3) {
+      elWhisperLayer.removeChild(elWhisperLayer.firstChild);
+    }
+    const pill = document.createElement("div");
+    pill.className = "charm-whisper is-" + (style || "twinkle");
+    pill.textContent = text;
+    const safePad = Math.min(132, viewW * 0.36);
+    const sx = clamp(x, safePad, viewW - safePad);
+    const sy = clamp(y, 76, viewH - 88);
+    pill.style.left = sx.toFixed(1) + "px";
+    pill.style.top = sy.toFixed(1) + "px";
+    elWhisperLayer.appendChild(pill);
+    setTimeout(function () {
+      if (pill.parentNode) pill.parentNode.removeChild(pill);
+    }, 1620);
+  }
+
+  // 玩偶与礼盒专属轻火花（星星人=璀璨金星芒；琳娜贝儿=樱花粉爱心与花瓣；礼盒=粉金礼花彩带）
+  function spawnCharmSparks(x, y, style) {
+    if (style === "linabell") {
+      shockwaves.push({ x: x, y: y, r: 8, maxR: 58, color: "#ffa2c8", alpha: 0.68 });
+      const cols = ["#ff85b3", "#ffb3cf", "#e59ef0", "#fff0f6", "#ffd996"];
+      for (let i = 0; i < 28; i++) {
+        const ang = (Math.PI * 2 * i) / 28 + Math.random() * 0.28;
+        const spd = 1.4 + Math.random() * 3.8;
+        const kind = i % 3 === 0 ? "heart" : (i % 3 === 1 ? "petal" : "star");
+        trailParticles.push({
+          kind: kind,
+          x: x,
+          y: y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.35,
+          gravity: 0.032,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.14,
+          size: kind === "heart" ? (5.2 + Math.random() * 3.0) : (3.2 + Math.random() * 2.8),
+          color: cols[i % cols.length],
+          alpha: 1.0,
+          decay: 0.015 + Math.random() * 0.010
+        });
+      }
+    } else if (style === "gift") {
+      shockwaves.push({ x: x, y: y, r: 8, maxR: 64, color: "#ffd896", alpha: 0.72 });
+      const cols = ["#f794b8", "#ffd87d", "#ffffff", "#f2b5e8", "#ff7a9e"];
+      for (let i = 0; i < 34; i++) {
+        const upwardAng = -Math.PI * (0.12 + 0.76 * Math.random());
+        const ang = (i % 3 === 0) ? (Math.random() * Math.PI * 2) : upwardAng;
+        const spd = 2.0 + Math.random() * 4.8;
+        const kind = i % 3 === 0 ? "ribbon" : (i % 3 === 1 ? "star" : "heart");
+        trailParticles.push({
+          kind: kind,
+          x: x,
+          y: y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 0.9,
+          gravity: 0.055,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.22,
+          size: kind === "ribbon" ? (5.0 + Math.random() * 3.2) : (3.6 + Math.random() * 2.6),
+          color: cols[i % cols.length],
+          alpha: 1.0,
+          decay: 0.014 + Math.random() * 0.010
+        });
+      }
+    } else {
+      shockwaves.push({ x: x, y: y, r: 8, maxR: 56, color: "#ffe596", alpha: 0.68 });
+      const cols = ["#ffe07d", "#fff5ce", "#ffbe82", "#ffffff", "#ffd2e6"];
+      for (let i = 0; i < 28; i++) {
+        const ang = (Math.PI * 2 * i) / 28 + Math.random() * 0.26;
+        const spd = 1.6 + Math.random() * 4.2;
+        const kind = i % 4 === 0 ? "gold5star" : (i % 2 === 0 ? "star" : "dot");
+        trailParticles.push({
+          kind: kind,
+          x: x,
+          y: y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.15,
+          gravity: 0.026,
+          size: kind === "gold5star" ? (6.4 + Math.random() * 2.6) : (2.6 + Math.random() * 3.0),
+          color: cols[i % cols.length],
+          alpha: 1.0,
+          decay: 0.016 + Math.random() * 0.010
+        });
+      }
+    }
+  }
 
   function showGoalBanner(text, cls) {
     if (!elGoalBanner) return;
@@ -596,6 +717,16 @@
     ctx.fill();
   }
 
+  function drawHeart(ctx, r) {
+    ctx.beginPath();
+    const topY = -r * 0.35;
+    ctx.moveTo(0, r * 0.88);
+    ctx.bezierCurveTo(-r * 1.18, r * 0.18, -r * 1.08, -r * 0.88, 0, topY);
+    ctx.bezierCurveTo(r * 1.08, -r * 0.88, r * 1.18, r * 0.18, 0, r * 0.88);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function updateAndDrawTrail(cosY, sinY, cosP, sinP, focal) {
     trailCtx.clearRect(0, 0, viewW, viewH);
 
@@ -703,6 +834,16 @@
       } else if (p.kind === "gold5star") {
         trailCtx.shadowBlur = 16;
         drawFiveStar(trailCtx, p.size);
+      } else if (p.kind === "heart") {
+        trailCtx.rotate((p.rot || 0) * 0.18);
+        trailCtx.shadowBlur = 12;
+        drawHeart(trailCtx, p.size);
+      } else if (p.kind === "petal") {
+        trailCtx.rotate(p.rot || 0);
+        trailCtx.shadowBlur = 8;
+        trailCtx.beginPath();
+        trailCtx.ellipse(0, 0, p.size * 1.25, p.size * 0.68, 0, 0, Math.PI * 2);
+        trailCtx.fill();
       } else if (p.kind === "ball") {
         trailCtx.font = (p.size * 1.7) + "px sans-serif";
         trailCtx.textAlign = "center";
@@ -937,7 +1078,14 @@
     cake: [0, 1.58, 0],
     galaxy: [0, 1.58, 0],
     onClick: function () {
-      openCardModal(findCardIndexByTheme("twinkle"));
+      const rect = topperEl.getBoundingClientRect();
+      const ox = rect.left + rect.width * 0.5;
+      const oy = rect.top + rect.height * 0.5;
+      treeStarItem.scaleMult = 1.38;
+      treeStarItem.targetScaleMult = 1.0;
+      MUSIC.playCharmBounce("twinkle");
+      spawnCharmSparks(ox, oy, "twinkle");
+      spawnCharmWhisper(ox, oy - 12, getCharmWhisperText("topStar"), "twinkle");
     }
   };
   billboards.push(treeStarItem);
@@ -1044,11 +1192,12 @@
     const gAngAll = idx * 1.95;
     const gR = 1.85 + (idx % 4) * 0.72;
 
-    billboards.push({
+    const itemObj = {
       kind: "ornament",
       el: el,
       wPx: spec.w,
       hPx: spec.h,
+      bounceStartMs: 0,
       tiltDeg: spec.type === "gift" ? (((spec.giftIdx % 3) - 1) * 3) : (((idx % 5) - 2) * 3),
       cur: [Math.cos(gAngAll) * gR, (idx % 5 - 2) * 0.52, Math.sin(gAngAll) * gR],
       tgt: [tx, ty, tz],
@@ -1059,17 +1208,27 @@
         const rect = el.getBoundingClientRect();
         const ox = rect.left + rect.width * 0.5;
         const oy = rect.top + rect.height * 0.5;
+        itemObj.bounceStartMs = performance.now();
+
         if (spec.celebrate) {
+          // 唯独两件球衣 (#9 Haaland / #17 Olise) 保留专属进球庆典并弹出球星纪念卡！
           triggerJerseyCelebration(spec.celebrate, ox, oy, spec.themeTarget);
-        } else if (spec.themeTarget === "random") {
-          spawnBurst(ox, oy, 22);
-          openCardModal(Math.floor(Math.random() * cardsData.length));
+        } else if (spec.type === "linabell1" || spec.type === "linabell2") {
+          MUSIC.playCharmBounce("linabell");
+          spawnCharmSparks(ox, oy, "linabell");
+          spawnCharmWhisper(ox, oy - 14, getCharmWhisperText(spec.type), "linabell");
+        } else if (spec.type === "gift") {
+          MUSIC.playCharmBounce("gift");
+          spawnCharmSparks(ox, oy, "gift");
+          spawnCharmWhisper(ox, oy - 14, getCharmWhisperText("gift"), "gift");
         } else {
-          spawnBurst(ox, oy, 20);
-          openCardModal(findCardIndexByTheme(spec.themeTarget));
+          MUSIC.playCharmBounce("twinkle");
+          spawnCharmSparks(ox, oy, "twinkle");
+          spawnCharmWhisper(ox, oy - 14, getCharmWhisperText(spec.type), "twinkle");
         }
       }
-    });
+    };
+    billboards.push(itemObj);
   });
 
   // 6.3 暖调胶片质感拍立得相纸挂件（严格控制三维高度，手机竖屏绝不穿过顶层蜡烛与树顶星！）
@@ -1799,7 +1958,6 @@
 
       const wPx = b.wPx * uiScale;
       const hPx = b.hPx * uiScale;
-      const tilt = b.tiltDeg ? (" rotate(" + b.tiltDeg + "deg)") : "";
 
       if (b.kind === "tree-star") {
         b.alpha += (b.targetAlpha - b.alpha) * 0.095;
@@ -1830,10 +1988,35 @@
           (sy - hPx * 0.94).toFixed(1) + "px,0) scale(" +
           (persp * flicker).toFixed(3) + "," + (persp * b.growY * flicker).toFixed(3) + ")";
       } else {
-        // 拍立得与挂件保持 100% 实心不透明（杜绝交错透底重影），仅在开场树成型的最后 0.5 秒柔和绽放
+        // 拍立得与挂件保持 100% 实心不透明（杜绝交错透底重影），挂件支持戳一戳 Q 弹双跳形变动画
         const oa = introState.ornamentAlpha;
         const popScale = oa < 0.999 ? (0.72 + 0.28 * oa) : 1.0;
         const bright = clamp(0.66 + (rot[2] + 1.6) * 0.14, 0.64, 1.02);
+
+        let jumpY = 0;
+        let bScaleX = 1.0;
+        let bScaleY = 1.0;
+        let bWiggle = 0.0;
+        if (b.bounceStartMs > 0) {
+          const bt = (now - b.bounceStartMs) * 0.001;
+          if (bt < 0.70) {
+            if (bt < 0.38) {
+              jumpY = -Math.sin((bt / 0.38) * Math.PI) * 24 * uiScale;
+            } else {
+              jumpY = -Math.sin(((bt - 0.38) / 0.32) * Math.PI) * 9 * uiScale;
+            }
+            const env = Math.exp(-bt * 6.2);
+            bScaleX = 1.0 - 0.20 * env * Math.sin(bt * 26.0);
+            bScaleY = 1.0 + 0.24 * env * Math.sin(bt * 26.0);
+            bWiggle = Math.sin(bt * 28.0) * 14.0 * Math.exp(-bt * 5.0);
+          } else {
+            b.bounceStartMs = 0;
+          }
+        }
+
+        const totalDeg = (b.tiltDeg || 0) + bWiggle;
+        const rotStr = totalDeg ? (" rotate(" + totalDeg.toFixed(1) + "deg)") : "";
+
         b.el.style.width = wPx + "px";
         b.el.style.height = hPx + "px";
         b.el.style.opacity = oa < 0.999 ? oa.toFixed(3) : "1";
@@ -1842,7 +2025,9 @@
         b.el.style.zIndex = String(Math.round(1000 - depth * 100));
         b.el.style.transform =
           "translate3d(" + (sx - wPx * 0.5).toFixed(1) + "px," +
-          (sy - hPx * 0.5).toFixed(1) + "px,0) scale(" + (persp * popScale).toFixed(3) + ")" + tilt;
+          (sy - hPx * 0.5 + jumpY).toFixed(1) + "px,0) scale(" +
+          (persp * popScale * bScaleX).toFixed(3) + "," +
+          (persp * popScale * bScaleY).toFixed(3) + ")" + rotStr;
       }
     }
 
