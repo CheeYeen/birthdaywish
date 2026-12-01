@@ -297,6 +297,8 @@
   function startSpiralTreeIntro() {
     currentMode = "tree";
     lastSculptedMode = "tree";
+    targetCamDist = 5.45;
+    camDist = 5.45;
     yaw = 0.0;
     velYaw = 0.0;
     pitch = 0.22;
@@ -305,6 +307,9 @@
     smoothCenterY = (viewW >= 900) ? viewH * 0.545 : viewH * 0.562;
 
     applyTargetsForMode("tree", true);
+    dockBtns.forEach(function (btn) {
+      btn.classList.toggle("is-active", btn.getAttribute("data-mode") === "tree");
+    });
 
     introState.active = true;
     introState.startMs = performance.now();
@@ -347,8 +352,32 @@
   });
 
   elReopenLetter.addEventListener("click", function () {
-    envelopeOpened = true;
-    elEnvelopeWrapper.classList.add("is-opened");
+    closeCardModal();
+    MUSIC.stop();
+    updateMusicButtonUI();
+
+    envelopeOpened = false;
+    universeStarted = false;
+
+    // 瞬间无动画复位火漆印章与封口折页，使信封如同刚刷新网页般以完整密封姿态浮现
+    elEnvelopeWrapper.classList.add("is-resetting");
+    elEnvelopeWrapper.classList.remove("is-opened");
+    void elEnvelopeWrapper.offsetWidth;
+    elEnvelopeWrapper.classList.remove("is-resetting");
+
+    setText("env-bottom-hint", CFG.envelopeBottomHint || "OPEN YOUR LITTLE UNIVERSE");
+
+    // 预清空底层宇宙为黑夜待机态，确保再次点开火漆步入宇宙时重新播放螺旋流光画树！
+    introState.active = false;
+    introState.prog = 0.0;
+    introState.starLit = false;
+    introState.ornamentAlpha = 0.0;
+    introState.cometTrail3D = [];
+    treeStarItem.alpha = 0.0;
+    treeStarItem.targetAlpha = 0.0;
+    elUniverseStage.classList.add("is-intro-playing");
+    elUniverseStage.classList.add("is-hidden");
+
     elEnvelopeStage.classList.remove("is-leaving");
   });
 
