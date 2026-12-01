@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Happy Birthday · Open Your Little Universe</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- 深邃星夜背景与银河微光层 -->
+  <div class="cosmos-backdrop" aria-hidden="true">
+    <canvas id="sky-canvas" class="sky-canvas"></canvas>
+    <div class="nebula nebula-pink"></div>
+    <div class="nebula nebula-gold"></div>
+  </div>
+
+  <!-- ==================== 第 0 幕：1:1 复刻烫金弧边信封 + 3D 珠光小狐狸火漆 ==================== -->
+  <section id="envelope-stage" class="envelope-stage" aria-label="Birthday Envelope">
+    <p id="env-top-hint" class="env-top-hint">A LITTLE MAGIC, SEALED FOR YOU</p>
+
+    <div class="envelope-wrapper" id="envelope-wrapper">
+      <!-- 预览图同款背后暖粉星云柔光 -->
+      <div class="envelope-aura"></div>
+
+      <div class="envelope-body" id="envelope-body">
+        <!-- 信封内衬阴影面 -->
+        <div class="envelope-inner-lining"></div>
+
+        <!-- 拆信后缓缓升起的定制信纸 -->
+        <article class="letter-card" id="letter-card">
+          <div class="letter-border">
+            <p class="letter-kicker" id="letter-header">WITH LOVE &amp; STARDUST</p>
+            <h2 class="letter-title">
+              <span id="letter-title-prefix">Happy Birthday,</span>
+              <em id="letter-recipient">My Star</em>
+            </h2>
+            <p class="letter-date" id="letter-date">2026 · 12 · 01</p>
+            <div class="letter-divider"><span>✦</span></div>
+            <div class="letter-lines" id="letter-lines"></div>
+            <p class="letter-from" id="letter-from">from Yours</p>
+            <button type="button" class="enter-universe-btn" id="enter-universe-btn">
+              ✦ 开启你的小宇宙
+            </button>
+          </div>
+        </article>
+
+        <!-- 信封左右与底部弧形烫金折页（高精度 SVG 还原预览图金属金边与细纹纸张光影） -->
+        <svg class="envelope-pockets-svg" viewBox="0 0 610 424" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="goldFoil" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#e5c49a" />
+              <stop offset="35%" stop-color="#c39562" />
+              <stop offset="55%" stop-color="#f7e3c4" />
+              <stop offset="80%" stop-color="#b68652" />
+              <stop offset="100%" stop-color="#dfb98b" />
+            </linearGradient>
+            <linearGradient id="leftSideGrad" x1="0%" y1="0%" x2="100%" y2="80%">
+              <stop offset="0%" stop-color="#f6e7d8" />
+              <stop offset="100%" stop-color="#e7cdbc" />
+            </linearGradient>
+            <linearGradient id="rightSideGrad" x1="100%" y1="0%" x2="0%" y2="80%">
+              <stop offset="0%" stop-color="#eacfc0" />
+              <stop offset="55%" stop-color="#f0dac9" />
+              <stop offset="100%" stop-color="#e3c6b5" />
+            </linearGradient>
+            <linearGradient id="bottomPocketGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+              <stop offset="0%" stop-color="#f9ece0" />
+              <stop offset="65%" stop-color="#f1dac9" />
+              <stop offset="100%" stop-color="#e4c6b4" />
+            </linearGradient>
+            <filter id="pocketShadow" x="-10%" y="-10%" width="120%" height="120%">
+              <feDropShadow dx="0" dy="-3" stdDeviation="4" flood-color="#5c3528" flood-opacity="0.16" />
+            </filter>
+          </defs>
+
+          <!-- 左右侧折页 -->
+          <path d="M 0,0 L 315,216 L 0,424 Z" fill="url(#leftSideGrad)" />
+          <path d="M 610,0 L 295,216 L 610,424 Z" fill="url(#rightSideGrad)" />
+
+          <!-- 底部弧角折页 + 香槟金镶边 -->
+          <path d="M 0,424 C 12,368 48,334 305,192 C 562,334 598,368 610,424 Z"
+                fill="url(#bottomPocketGrad)" filter="url(#pocketShadow)" />
+          <path d="M 1.5,423 C 13,368 49,334 305,193 C 561,334 597,368 608.5,423"
+                fill="none" stroke="url(#goldFoil)" stroke-width="2.6" />
+        </svg>
+
+        <!-- 信封正下方手写体标题 -->
+        <div class="envelope-bottom-text">
+          <p class="envelope-script" id="env-cover-script">Happy Birthday · For You</p>
+          <p class="envelope-sub-from" id="env-sub-from"></p>
+        </div>
+
+        <!-- 信封顶部弧形烫金封口折页（点击后 3D 向上翻开） -->
+        <div class="envelope-flap" id="envelope-flap">
+          <svg class="envelope-flap-svg" viewBox="0 0 610 250" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="topFlapGrad" x1="30%" y1="0%" x2="70%" y2="100%">
+                <stop offset="0%" stop-color="#fdf4ea" />
+                <stop offset="68%" stop-color="#f6e6d7" />
+                <stop offset="100%" stop-color="#ebd4c1" />
+              </linearGradient>
+              <linearGradient id="flapGoldRim" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#d5ab78" />
+                <stop offset="28%" stop-color="#f7e2c1" />
+                <stop offset="50%" stop-color="#be8e58" />
+                <stop offset="75%" stop-color="#f4dcB8" />
+                <stop offset="100%" stop-color="#cca06d" />
+              </linearGradient>
+              <filter id="flapDropShadow" x="-10%" y="-10%" width="120%" height="130%">
+                <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#47221d" flood-opacity="0.26" />
+              </filter>
+            </defs>
+            <path d="M 0,0 L 610,0 C 598,56 560,94 305,232 C 50,94 12,56 0,0 Z"
+                  fill="url(#topFlapGrad)" filter="url(#flapDropShadow)" />
+            <path d="M 1.5,0 C 13,55 51,93 305,230.5 C 559,93 597,55 608.5,0"
+                  fill="none" stroke="url(#flapGoldRim)" stroke-width="3.4" />
+          </svg>
+        </div>
+
+        <!-- 真实 3D 珠光樱花粉火漆印章（小狐狸爪印 + 侦探放大镜 + 小兰花） -->
+        <button type="button" class="wax-seal-btn" id="wax-seal-btn" aria-label="点击开启火漆信封">
+          <img src="assets/wax-seal.png" alt="Fox Paw &amp; Magnifying Glass Wax Seal" draggable="false" />
+        </button>
+      </div>
+    </div>
+
+    <div class="env-bottom-wrap">
+      <p id="env-bottom-hint" class="env-bottom-hint">OPEN YOUR LITTLE UNIVERSE</p>
+      <div class="env-bottom-ornament"><span></span><i>◆</i><span></span></div>
+    </div>
+  </section>
+
+  <!-- ==================== 主场景：3D 万颗流光粒子星愿树 / 三层蛋糕 / 漫天星河 ==================== -->
+  <main id="universe-stage" class="universe-stage is-hidden">
+    <!-- 底层 WebGL 高密度流光粒子画布 -->
+    <canvas id="particle-canvas" class="particle-canvas"></canvas>
+
+    <!-- 同步 3D 透视深度排序层：正版造型 3D 星星人顶饰、3D 玫瑰金放大镜/兰花/礼盒/金球、拍立得 -->
+    <div id="billboard-layer" class="billboard-layer"></div>
+
+    <!-- 顶层指尖/鼠标樱花粉星尘拖尾画布 -->
+    <canvas id="trail-canvas" class="trail-canvas" aria-hidden="true"></canvas>
+
+    <!-- 顶部栏 -->
+    <header class="top-bar">
+      <div class="brand-mark" id="top-brand">✦ STAR UNIVERSE</div>
+      <div class="top-actions">
+        <span class="top-tagline" id="top-tagline">A BIRTHDAY WRITTEN IN THE STARS</span>
+        <button type="button" class="glass-pill-btn" id="btn-reopen-letter" title="重看生日信">
+          ✉ 信件
+        </button>
+        <button type="button" class="glass-pill-btn is-playing" id="btn-music-toggle">
+          ♫ Music On
+        </button>
+      </div>
+    </header>
+
+    <!-- 左侧高级衬线杂志感祝福文案区 -->
+    <section class="hero-copy" id="hero-copy">
+      <p class="hero-date" id="hero-date">DECEMBER · SPECIAL EDITION</p>
+      <h1 class="hero-heading">
+        <span id="hero-prefix">Happy Birthday,</span>
+        <em id="hero-name">My Star.</em>
+      </h1>
+      <p class="hero-sub-en" id="hero-sub-en">May your wishes find their stars.</p>
+      <p class="hero-sub-zh" id="hero-sub-zh">愿你每一步的光，都能走到想去的地方。</p>
+    </section>
+
+    <!-- 左下角手势提示 -->
+    <div class="gesture-hint" id="gesture-hint">
+      ✦ 拖拽旋转 · 滚轮/双击切换星河 · 点击拍立得翻面
+    </div>
+
+    <!-- 底部悬浮磨砂胶囊控制栏（对齐预览图质感） -->
+    <nav class="mode-dock" id="mode-dock" aria-label="3D 形态切换">
+      <button type="button" class="dock-btn is-active" data-mode="tree" id="btn-mode-tree">
+        ✦ 星愿树
+      </button>
+      <button type="button" class="dock-btn" data-mode="cake" id="btn-mode-cake">
+        🎂 生日蛋糕
+      </button>
+      <button type="button" class="dock-btn" data-mode="galaxy" id="btn-mode-galaxy">
+        ☄ 漫天星河
+      </button>
+      <button type="button" class="dock-btn dock-btn-surprise" id="btn-random-card">
+        ✦ 随机抽卡
+      </button>
+    </nav>
+  </main>
+
+  <!-- ==================== 拍立得大图弹窗（支持 3D 翻面看 V1 绶带卡背） ==================== -->
+  <div id="polaroid-modal" class="polaroid-modal is-hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+
+    <div class="modal-stage">
+      <button type="button" class="modal-nav-btn modal-prev" id="modal-prev" aria-label="上一张">‹</button>
+
+      <div class="modal-card-perspective" id="modal-card-trigger">
+        <div class="modal-card-inner" id="modal-card-inner">
+          <!-- 正面：拍立得相纸 -->
+          <div class="modal-face modal-front">
+            <div class="modal-photo-frame">
+              <img id="modal-photo-img" src="" alt="Birthday Memory" draggable="false" />
+              <span class="flip-corner-badge">🔄 点击翻面</span>
+            </div>
+            <div class="modal-front-caption-wrap">
+              <p class="modal-front-caption" id="modal-front-caption">2026 · Special Memory</p>
+            </div>
+          </div>
+
+          <!-- 背面：V1 米白烫金 + 主题小绶带（琳娜贝儿 / 星星人 / 26-27球衣双绶带 / 日常信笺） -->
+          <div class="modal-face modal-back" id="modal-back-container"></div>
+        </div>
+      </div>
+
+      <button type="button" class="modal-nav-btn modal-next" id="modal-next" aria-label="下一张">›</button>
+    </div>
+
+    <p class="modal-hint">点击拍立得翻看背面祝福 · 点击空白处关闭</p>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="js/illustrations.js"></script>
+  <script src="js/music.js"></script>
+  <script src="js/universe.js"></script>
+</body>
+</html>
