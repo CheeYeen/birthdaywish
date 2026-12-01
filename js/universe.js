@@ -568,62 +568,102 @@
 
   buildFormations();
 
-  // ==================== 6. 创建真实 3D 透明素材挂件（星星人双顶饰 + 四类挂饰 + 拍立得） ====================
+  // ==================== 6. 创建独立树顶星、独立 3D 生长生日蜡烛组、盲盒挂件与拍立得 ====================
   const billboards = [];
 
-  // 6.1 树顶 / 蛋糕顶 正版造型 3D 泡泡玛特星星人
+  // 6.1A 独立树顶发光五角星（始终停留在树尖原位柔和绽放/隐去，绝不生硬变身往下拽！）
   const topperEl = document.createElement("div");
   topperEl.className = "bb-item bb-topper";
   const topperImg = document.createElement("img");
   const customTreeTop = CFG.customToppers && CFG.customToppers.treeTopperPng;
-  const customCakeTop = CFG.customToppers && CFG.customToppers.cakeTopperPng;
   const treeTopSrc = (customTreeTop && customTreeTop.trim()) ? customTreeTop : ART.getTreeTopperUrl();
-  const cakeTopSrc = (customCakeTop && customCakeTop.trim()) ? customCakeTop : ART.getCakeTopperUrl();
   topperImg.src = treeTopSrc;
-  topperImg.alt = "Pop Mart Twinkle Twinkle Topper";
+  topperImg.alt = "Star Tree Topper";
   topperEl.appendChild(topperImg);
   bbLayer.appendChild(topperEl);
 
-  const topperItem = {
-    kind: "topper",
+  const treeStarItem = {
+    kind: "tree-star",
     el: topperEl,
-    img: topperImg,
     wPx: 76,
     hPx: 76,
     alpha: 0,
     targetAlpha: 1,
-    scaleMult: 0.4,
+    scaleMult: 0.3,
     targetScaleMult: 1,
     cur: [0, 1.58, 0],
     tgt: [0, 1.58, 0],
     tree: [0, 1.58, 0],
-    cake: [0, 0.72, 0],
-    galaxy: [0, 0.55, 0],
+    cake: [0, 1.58, 0],
+    galaxy: [0, 1.58, 0],
     onClick: function () {
       openCardModal(findCardIndexByTheme("twinkle"));
     }
   };
-  billboards.push(topperItem);
+  billboards.push(treeStarItem);
 
-  // 6.2 精致比例的 3D 挂饰：6 只小巧可爱的毛绒星星人盲盒挂件 + 玫瑰金蝴蝶结放大镜🔍 + 蝴蝶兰🌸 + 丝带礼盒🎁 + 圆形金球⚽
-  const ornamentSpecs = [
-    { type: "charm1",    w: 44, h: 58, themeTarget: "twinkle",  title: "星星人 · 小柿子眨眼款" },
-    { type: "charm2",    w: 44, h: 58, themeTarget: "twinkle",  title: "星星人 · 蓝莓小相机款" },
-    { type: "charm3",    w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 卷发星星毯款" },
-    { type: "charm4",    w: 44, h: 57, themeTarget: "twinkle",  title: "星星人 · 小黄鸭欢呼款" },
-    { type: "charm5",    w: 46, h: 56, themeTarget: "twinkle",  title: "星星人 · 太阳花情书款" },
-    { type: "charm6",    w: 43, h: 56, themeTarget: "twinkle",  title: "星星人 · 红草莓甜心款" },
-    { type: "magnifier", w: 44, h: 52, themeTarget: "linabell", title: "琳娜贝儿侦探放大镜" },
-    { type: "magnifier", w: 42, h: 50, themeTarget: "linabell", title: "琳娜贝儿侦探放大镜" },
-    { type: "soccer",    w: 42, h: 42, themeTarget: "haaland",  title: "Haaland #9 金球彩蛋" },
-    { type: "soccer",    w: 42, h: 42, themeTarget: "olise",    title: "Olise #17 金球彩蛋" },
-    { type: "orchid",    w: 40, h: 36, themeTarget: "linabell", title: "粉紫小蝴蝶兰" },
-    { type: "orchid",    w: 38, h: 34, themeTarget: "linabell", title: "粉紫小蝴蝶兰" },
-    { type: "orchid",    w: 40, h: 36, themeTarget: "linabell", title: "粉紫小蝴蝶兰" },
-    { type: "gift",      w: 46, h: 44, themeTarget: "random",   title: "丝带惊喜礼盒" },
-    { type: "gift",      w: 44, h: 42, themeTarget: "random",   title: "丝带惊喜礼盒" },
-    { type: "gift",      w: 46, h: 44, themeTarget: "random",   title: "丝带惊喜礼盒" }
+  // 6.1B 独立 3D 生日蛋糕蜡烛组（中心红白斜纹星火主蜡烛 + 4 根环绕蛋糕二层的纤细发光蜡烛，切换蛋糕时缓缓向上生长点亮！）
+  const candleItems = [];
+  const candleSpecs = [
+    { isMain: true,  w: 54, h: 102, cx: 0, cz: 0, activeY: 0.85, hiddenY: 0.38 },
+    { isMain: false, w: 26, h: 64,  cx:  0.80, cz:  0.00, activeY: 0.10, hiddenY: -0.24 },
+    { isMain: false, w: 26, h: 64,  cx: -0.80, cz:  0.00, activeY: 0.10, hiddenY: -0.24 },
+    { isMain: false, w: 26, h: 64,  cx:  0.00, cz:  0.80, activeY: 0.10, hiddenY: -0.24 },
+    { isMain: false, w: 26, h: 64,  cx:  0.00, cz: -0.80, activeY: 0.10, hiddenY: -0.24 }
   ];
+
+  candleSpecs.forEach(function (cs) {
+    const cel = document.createElement("div");
+    cel.className = "bb-item bb-candle";
+    const cimg = document.createElement("img");
+    cimg.src = cs.isMain ? ART.getMainStripedCandleUrl() : ART.getSideSlenderCandleUrl();
+    cimg.alt = "Birthday Candle";
+    cel.appendChild(cimg);
+    bbLayer.appendChild(cel);
+
+    const cItem = {
+      kind: "candle",
+      isMain: cs.isMain,
+      el: cel,
+      wPx: cs.w,
+      hPx: cs.h,
+      alpha: 0,
+      targetAlpha: 0,
+      growY: 0.15,
+      targetGrowY: 0.15,
+      cur: [cs.cx, cs.hiddenY, cs.cz],
+      tgt: [cs.cx, cs.hiddenY, cs.cz],
+      tree: [cs.cx, cs.hiddenY, cs.cz],
+      cake: [cs.cx, cs.activeY, cs.cz],
+      galaxy: [cs.cx, cs.hiddenY, cs.cz]
+    };
+    candleItems.push(cItem);
+    billboards.push(cItem);
+  });
+
+  // 6.2 精致比例的 3D 挂饰：6 只小巧可爱的毛绒星星人挂件 + 放大镜🔍 + 蝴蝶兰🌸 + 圆形金球⚽ + 5 只底层丝带礼盒🎁
+  const ornamentSpecs = [
+    { type: "charm1",    w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 斑点小狗款" },
+    { type: "charm2",    w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 蓝莓小相机款" },
+    { type: "charm3",    w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 卷发星星毯款" },
+    { type: "charm4",    w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 小黄鸭欢呼款" },
+    { type: "charm5",    w: 45, h: 55, themeTarget: "twinkle",  title: "星星人 · 太阳花情书款" },
+    { type: "charm6",    w: 43, h: 55, themeTarget: "twinkle",  title: "星星人 · 红草莓甜心款" },
+    { type: "magnifier", w: 42, h: 50, themeTarget: "linabell", title: "琳娜贝儿侦探放大镜" },
+    { type: "magnifier", w: 40, h: 48, themeTarget: "linabell", title: "琳娜贝儿侦探放大镜" },
+    { type: "soccer",    w: 40, h: 40, themeTarget: "haaland",  title: "Haaland #9 金球彩蛋" },
+    { type: "soccer",    w: 40, h: 40, themeTarget: "olise",    title: "Olise #17 金球彩蛋" },
+    { type: "orchid",    w: 38, h: 35, themeTarget: "linabell", title: "粉紫小蝴蝶兰" },
+    { type: "orchid",    w: 36, h: 33, themeTarget: "linabell", title: "粉紫小蝴蝶兰" },
+    { type: "orchid",    w: 38, h: 35, themeTarget: "linabell", title: "粉紫小蝴蝶兰" },
+    { type: "gift",      w: 46, h: 44, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 0 },
+    { type: "gift",      w: 44, h: 42, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 1 },
+    { type: "gift",      w: 46, h: 44, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 2 },
+    { type: "gift",      w: 44, h: 42, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 3 },
+    { type: "gift",      w: 46, h: 44, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 4 }
+  ];
+
+  const hangingCount = ornamentSpecs.filter(function (s) { return s.type !== "gift"; }).length;
 
   ornamentSpecs.forEach(function (spec, idx) {
     const el = document.createElement("div");
@@ -635,26 +675,39 @@
     el.appendChild(img);
     bbLayer.appendChild(el);
 
-    let ty, tr;
+    let tx, ty, tz, cx, cy, cz;
     if (spec.type === "gift") {
-      ty = -1.32 + (idx % 3) * 0.34;
-      tr = 1.32 - (idx % 3) * 0.14;
+      // 所有丝带礼盒在「星愿树」和「生日蛋糕」模式下都稳稳摆放在最底层星光圆盘边缘！
+      const gAng = (spec.giftIdx / 5) * Math.PI * 2 + 0.35;
+      const tr = 1.50 + (spec.giftIdx % 2) * 0.14;
+      tx = Math.cos(gAng) * tr;
+      ty = -1.52;
+      tz = Math.sin(gAng) * tr;
+
+      const cr = 1.50 + (spec.giftIdx % 2) * 0.12;
+      cx = Math.cos(gAng) * cr;
+      cy = -1.44;
+      cz = Math.sin(gAng) * cr;
     } else {
-      const frac = (idx + 0.5) / (ornamentSpecs.length - 2);
-      ty = -1.24 + frac * 2.18;
+      const frac = (idx + 0.5) / hangingCount;
+      // 限制树挂最高点 <= 0.92，避开树顶星
+      ty = -1.22 + frac * 2.12;
       const norm = (ty + 1.58) / 3.06;
-      tr = (1.0 - Math.pow(Math.max(0, norm), 0.90)) * 1.46 + 0.12;
+      const tr = (1.0 - Math.pow(Math.max(0, norm), 0.90)) * 1.46 + 0.14;
+      const tang = idx * 2.39996 + 1.18;
+      tx = Math.cos(tang) * tr;
+      tz = Math.sin(tang) * tr;
+
+      // 蛋糕模式挂件严格分布在中下两层 (-1.26 ~ -0.52)，俯视投影绝不碰到顶层蜡烛！
+      const cAng = (idx / hangingCount) * Math.PI * 2 + 0.45;
+      const onLowerRing = (idx % 2 === 0);
+      const cR = onLowerRing ? 1.88 : 1.12;
+      cx = Math.cos(cAng) * cR;
+      cz = Math.sin(cAng) * cR;
+      cy = onLowerRing ? (-0.92 + cx * 0.08) : -0.54;
     }
-    const tang = idx * 2.39996 + 1.18;
 
-    const cAng = (idx / ornamentSpecs.length) * Math.PI * 2 + 0.45;
-    const onOrbitRing = spec.type === "orchid" || spec.type === "magnifier" || (idx < 6 && idx % 2 === 0);
-    const cR = onOrbitRing ? 1.98 : (idx % 2 === 0 ? 1.44 : 1.04);
-    const cx = Math.cos(cAng) * cR;
-    const cz = Math.sin(cAng) * cR;
-    const cy = onOrbitRing ? (-0.28 + cx * Math.sin(0.36)) : (idx % 2 === 0 ? -1.14 : -0.44);
-
-    const gAng = idx * 1.95;
+    const gAngAll = idx * 1.95;
     const gR = 1.85 + (idx % 4) * 0.72;
 
     billboards.push({
@@ -662,12 +715,12 @@
       el: el,
       wPx: spec.w,
       hPx: spec.h,
-      tiltDeg: ((idx % 5) - 2) * 4,
-      cur: [Math.cos(gAng) * gR, (idx % 5 - 2) * 0.52, Math.sin(gAng) * gR],
-      tgt: [Math.cos(tang) * tr, ty, Math.sin(tang) * tr],
-      tree: [Math.cos(tang) * tr, ty, Math.sin(tang) * tr],
+      tiltDeg: spec.type === "gift" ? (((spec.giftIdx % 3) - 1) * 3) : (((idx % 5) - 2) * 4),
+      cur: [Math.cos(gAngAll) * gR, (idx % 5 - 2) * 0.52, Math.sin(gAngAll) * gR],
+      tgt: [tx, ty, tz],
+      tree: [tx, ty, tz],
       cake: [cx, cy, cz],
-      galaxy: [Math.cos(gAng) * gR, ((idx % 5) - 2) * 0.58, Math.sin(gAng) * gR],
+      galaxy: [Math.cos(gAngAll) * gR, ((idx % 5) - 2) * 0.58, Math.sin(gAngAll) * gR],
       onClick: function () {
         if (spec.themeTarget === "random") {
           openCardModal(Math.floor(Math.random() * cardsData.length));
@@ -678,7 +731,7 @@
     });
   });
 
-  // 6.3 暖调胶片质感拍立得相纸挂件
+  // 6.3 暖调胶片质感拍立得相纸挂件（严格控制三维高度，手机竖屏绝不穿过顶层蜡烛与树顶星！）
   cardsData.forEach(function (card, idx) {
     const el = document.createElement("div");
     el.className = "bb-item bb-polaroid";
@@ -711,29 +764,29 @@
     const total = cardsData.length;
     const f = (idx + 0.5) / total;
 
-    // 树上黄金角螺旋分布
-    const ty = -1.36 + f * 2.48;
+    // 树上黄金角螺旋分布（上限 <= 0.96，留出树尖纯净空间）
+    const ty = -1.28 + f * 2.24;
     const tNorm = (ty + 1.58) / 3.06;
-    const tr = (1.0 - Math.pow(Math.max(0, tNorm), 0.90)) * 1.48 + 0.14;
+    const tr = (1.0 - Math.pow(Math.max(0, tNorm), 0.90)) * 1.48 + 0.16;
     const tAng = idx * 2.399963;
 
-    // 蛋糕上斜向星环轨道 + 蛋糕层侧壁分布（还原定稿图 3！）
+    // 蛋糕模式：围绕底层与二层中低轨道分布 (cy <= -0.52)，即使转到蛋糕正后方也完全在顶层与蜡烛之下！
     let cx, cy, cz;
-    if (idx % 2 === 0) {
+    if (idx % 3 === 0) {
       const oa = (idx / total) * Math.PI * 2;
-      cx = Math.cos(oa) * 2.02;
-      cz = Math.sin(oa) * 2.02 * Math.cos(0.36);
-      cy = -0.28 + cx * Math.sin(0.36);
-    } else if (idx % 4 === 1) {
-      const ca = (idx / total) * Math.PI * 2 + 0.6;
-      cx = Math.cos(ca) * 1.44;
-      cz = Math.sin(ca) * 1.44;
-      cy = -1.12;
+      cx = Math.cos(oa) * 1.92;
+      cz = Math.sin(oa) * 1.92;
+      cy = -0.88 + cx * 0.08;
+    } else if (idx % 3 === 1) {
+      const ca = (idx / total) * Math.PI * 2 + 0.55;
+      cx = Math.cos(ca) * 1.46;
+      cz = Math.sin(ca) * 1.46;
+      cy = -1.16;
     } else {
-      const ca2 = (idx / total) * Math.PI * 2 + 1.2;
-      cx = Math.cos(ca2) * 1.04;
-      cz = Math.sin(ca2) * 1.04;
-      cy = -0.42;
+      const ca2 = (idx / total) * Math.PI * 2 + 1.15;
+      cx = Math.cos(ca2) * 1.08;
+      cz = Math.sin(ca2) * 1.08;
+      cy = -0.54;
     }
 
     // 漫天星河散开坐标
@@ -747,8 +800,8 @@
     billboards.push({
       kind: "polaroid",
       el: el,
-      wPx: 48,
-      hPx: 58,
+      wPx: 46,
+      hPx: 55,
       tiltDeg: ((idx * 7) % 15) - 7,
       cur: [gx, gy, gz],
       tgt: [Math.cos(tAng) * tr, ty, Math.sin(tAng) * tr],
@@ -800,26 +853,28 @@
       }
     });
 
-    // 切换树顶发光立体星 vs 蛋糕顶五颗发光星星生日蜡烛
-    if (mode === "cake") {
-      topperItem.img.src = cakeTopSrc;
-      topperItem.wPx = 114;
-      topperItem.hPx = 70;
-      topperItem.targetAlpha = 1.0;
-      topperItem.targetScaleMult = 1.0;
-      if (instant) { topperItem.alpha = 1.0; topperItem.scaleMult = 1.0; }
-    } else if (mode === "tree") {
-      topperItem.img.src = treeTopSrc;
-      topperItem.wPx = 78;
-      topperItem.hPx = 78;
-      topperItem.targetAlpha = 1.0;
-      topperItem.targetScaleMult = 1.0;
-      if (instant) { topperItem.alpha = 1.0; topperItem.scaleMult = 1.0; }
+    // 独立控制树顶星的原位绽放/淡出，以及 5 根蛋糕蜡烛的向上生长/缩回（彻底告别换图生硬感！）
+    if (mode === "tree") {
+      treeStarItem.targetAlpha = 1.0;
+      treeStarItem.targetScaleMult = 1.0;
+      if (instant) { treeStarItem.alpha = 1.0; treeStarItem.scaleMult = 1.0; }
     } else {
-      topperItem.targetAlpha = 0.0;
-      topperItem.targetScaleMult = 0.35;
-      if (instant) { topperItem.alpha = 0.0; topperItem.scaleMult = 0.35; }
+      treeStarItem.targetAlpha = 0.0;
+      treeStarItem.targetScaleMult = 0.25;
+      if (instant) { treeStarItem.alpha = 0.0; treeStarItem.scaleMult = 0.25; }
     }
+
+    candleItems.forEach(function (c) {
+      if (mode === "cake") {
+        c.targetAlpha = 1.0;
+        c.targetGrowY = 1.0;
+        if (instant) { c.alpha = 1.0; c.growY = 1.0; }
+      } else {
+        c.targetAlpha = 0.0;
+        c.targetGrowY = 0.15;
+        if (instant) { c.alpha = 0.0; c.growY = 0.15; }
+      }
+    });
   }
 
   function switchMode(mode) {
@@ -1263,15 +1318,19 @@
       }
     }
 
-    // 同步投影更新 3D 泡泡玛特星星人顶饰、3D 玫瑰金放大镜/兰花/礼盒/金球、拍立得
-    const uiScale = isDesktop ? 1.0 : 0.84;
+    // 同步投影更新：树顶星、3D 生长蜡烛组、盲盒挂件与 100% 不透明实心拍立得（彻底消除半透明光影重影！）
+    const uiScale = isDesktop ? 1.0 : 0.66;
     for (let bIdx = 0; bIdx < billboards.length; bIdx++) {
       const b = billboards[bIdx];
       b.cur[0] += (b.tgt[0] - b.cur[0]) * 0.075;
       b.cur[1] += (b.tgt[1] - b.cur[1]) * 0.075;
       b.cur[2] += (b.tgt[2] - b.cur[2]) * 0.075;
 
-      const bob = Math.sin(tSec * 1.5 + bIdx * 0.85) * (b.kind === "topper" ? 0.018 : 0.024);
+      const isStaticTop = (b.kind === "tree-star" || b.kind === "candle");
+      const bob = isStaticTop
+        ? (Math.sin(tSec * 2.2 + bIdx) * 0.008)
+        : (Math.sin(tSec * 1.5 + bIdx * 0.85) * 0.022);
+
       const rot = rotate3D(b.cur[0], b.cur[1] + bob, b.cur[2], cosY, sinY, cosP, sinP);
       const depth = camDist - rot[2];
 
@@ -1281,7 +1340,7 @@
         continue;
       }
 
-      const persp = (focal / depth) / (focal / 5.45);
+      const persp = clamp((focal / depth) / (focal / 5.45), 0.38, 2.2);
       const sx = smoothCenterX + rot[0] * (focal / depth);
       const sy = smoothCenterY - rot[1] * (focal / depth);
 
@@ -1289,25 +1348,47 @@
       const hPx = b.hPx * uiScale;
       const tilt = b.tiltDeg ? (" rotate(" + b.tiltDeg + "deg)") : "";
 
-      let depthAlpha;
-      let extraScale = 1.0;
-      if (b.kind === "topper") {
-        b.alpha += (b.targetAlpha - b.alpha) * 0.11;
-        b.scaleMult += (b.targetScaleMult - b.scaleMult) * 0.10;
-        depthAlpha = clamp(b.alpha, 0.0, 1.0);
-        extraScale = b.scaleMult;
+      if (b.kind === "tree-star") {
+        b.alpha += (b.targetAlpha - b.alpha) * 0.095;
+        b.scaleMult += (b.targetScaleMult - b.scaleMult) * 0.095;
+        const a = clamp(b.alpha, 0, 1);
+        b.el.style.width = wPx + "px";
+        b.el.style.height = hPx + "px";
+        b.el.style.opacity = a.toFixed(3);
+        b.el.style.pointerEvents = a > 0.5 ? "auto" : "none";
+        b.el.style.zIndex = String(Math.round(1000 - depth * 100));
+        b.el.style.transform =
+          "translate3d(" + (sx - wPx * 0.5).toFixed(1) + "px," +
+          (sy - hPx * 0.5).toFixed(1) + "px,0) scale(" + (persp * b.scaleMult).toFixed(3) + ")";
+      } else if (b.kind === "candle") {
+        // 切换至蛋糕时稍微延迟一拍等粒子聚拢，再从蛋糕面缓缓向上伸展点亮；切走时迅速柔和收起
+        const spd = b.targetAlpha > 0.5 ? 0.068 : 0.14;
+        b.alpha += (b.targetAlpha - b.alpha) * spd;
+        b.growY += (b.targetGrowY - b.growY) * spd;
+        const a = clamp(b.alpha, 0, 1);
+        const flicker = 0.96 + 0.04 * Math.sin(tSec * 9.0 + bIdx * 2.1);
+        b.el.style.width = wPx + "px";
+        b.el.style.height = hPx + "px";
+        b.el.style.opacity = a.toFixed(3);
+        b.el.style.pointerEvents = "none";
+        b.el.style.zIndex = String(Math.round(1000 - depth * 100));
+        b.el.style.transform =
+          "translate3d(" + (sx - wPx * 0.5).toFixed(1) + "px," +
+          (sy - hPx * 0.85).toFixed(1) + "px,0) scale(" +
+          (persp * flicker).toFixed(3) + "," + (persp * b.growY * flicker).toFixed(3) + ")";
       } else {
-        depthAlpha = clamp(0.46 + (rot[2] + 1.7) * 0.26, 0.38, 1.0);
+        // 拍立得与挂件保持 100% 实心不透明（杜绝交错透底重影），仅用明暗度表现前后 3D 纵深
+        const bright = clamp(0.66 + (rot[2] + 1.6) * 0.14, 0.64, 1.02);
+        b.el.style.width = wPx + "px";
+        b.el.style.height = hPx + "px";
+        b.el.style.opacity = "1";
+        b.el.style.filter = b.kind === "polaroid" ? ("brightness(" + bright.toFixed(2) + ")") : "";
+        b.el.style.pointerEvents = "auto";
+        b.el.style.zIndex = String(Math.round(1000 - depth * 100));
+        b.el.style.transform =
+          "translate3d(" + (sx - wPx * 0.5).toFixed(1) + "px," +
+          (sy - hPx * 0.5).toFixed(1) + "px,0) scale(" + persp.toFixed(3) + ")" + tilt;
       }
-
-      b.el.style.width = wPx + "px";
-      b.el.style.height = hPx + "px";
-      b.el.style.opacity = depthAlpha.toFixed(3);
-      b.el.style.pointerEvents = depthAlpha > 0.45 ? "auto" : "none";
-      b.el.style.zIndex = String(b.kind === "topper" ? 1050 : Math.round(1000 - depth * 100));
-      b.el.style.transform =
-        "translate3d(" + (sx - wPx * 0.5).toFixed(1) + "px," +
-        (sy - hPx * 0.5).toFixed(1) + "px,0) scale(" + (clamp(persp, 0.38, 2.2) * extraScale).toFixed(3) + ")" + tilt;
     }
 
     updateAndDrawTrail();

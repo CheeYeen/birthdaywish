@@ -503,15 +503,28 @@ html, body {
   pointer-events: none;
 }
 
+.bb-candle {
+  pointer-events: none;
+  transform-origin: center bottom;
+  filter: drop-shadow(0 0 16px rgba(255, 214, 128, 0.72));
+}
+
+.bb-candle img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
 .bb-ornament {
   pointer-events: auto;
   cursor: pointer;
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 14px rgba(248, 188, 210, 0.45));
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
   transition: filter 0.22s ease;
 }
 
 .bb-ornament:hover {
-  filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 24px rgba(255, 214, 230, 0.92));
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 18px rgba(255, 214, 230, 0.85));
 }
 
 .bb-ornament img {
@@ -522,16 +535,14 @@ html, body {
   pointer-events: none;
 }
 
-/* 树与蛋糕上的迷你拍立得相纸（还原预览图暖白相纸边框比例） */
+/* 树与蛋糕上的迷你拍立得相纸（100% 实心不透底，消除前后交错半透明脏重影） */
 .bb-polaroid {
   pointer-events: auto;
   cursor: pointer;
   background: #f8f5f0;
-  padding: 3.5px 3.5px 11px 3.5px;
+  padding: 3px 3px 9.5px 3px;
   border-radius: 2px;
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.62),
-    0 0 14px rgba(255, 214, 178, 0.24);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.65);
   transition: box-shadow 0.24s ease;
 }
 

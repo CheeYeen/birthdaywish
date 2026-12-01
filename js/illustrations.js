@@ -13,8 +13,135 @@ window.UniverseArt = (function () {
     return "assets/topper-star.png";
   }
 
-  function getCakeTopperUrl() {
-    return "assets/topper-candles.png";
+  // 绘制参考影片同款：中心红白斜纹星火主蜡烛 & 两侧纤细发光小蜡烛（独立组件，支持丝滑向上生长淡入！）
+  function getMainStripedCandleUrl() {
+    if (cache.mainCandle) return cache.mainCandle;
+    const c = document.createElement("canvas");
+    c.width = 160;
+    c.height = 300;
+    const ctx = c.getContext("2d");
+
+    // 顶端柔和暖金星火光晕
+    const glow = ctx.createRadialGradient(80, 62, 4, 80, 62, 62);
+    glow.addColorStop(0, "rgba(255, 248, 200, 0.95)");
+    glow.addColorStop(0.45, "rgba(255, 208, 102, 0.45)");
+    glow.addColorStop(1, "rgba(255, 180, 80, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(80, 62, 62, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 烛芯
+    ctx.strokeStyle = "#5a3826";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(80, 96);
+    ctx.lineTo(80, 80);
+    ctx.stroke();
+
+    // 顶端圆润立体发光五角星烛火（复刻参考影片 145444.mp4！）
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 25 : 12;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const x = 80 + Math.cos(a) * r;
+      const y = 62 + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    const starGrad = ctx.createRadialGradient(80, 60, 2, 80, 62, 26);
+    starGrad.addColorStop(0, "#ffffff");
+    starGrad.addColorStop(0.5, "#ffe57f");
+    starGrad.addColorStop(1, "#f0a830");
+    ctx.fillStyle = starGrad;
+    ctx.fill();
+    ctx.restore();
+
+    // 红白斜纹圆柱烛身
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(60, 104);
+    ctx.quadraticCurveTo(80, 96, 100, 104);
+    ctx.lineTo(100, 276);
+    ctx.quadraticCurveTo(80, 286, 60, 276);
+    ctx.closePath();
+    ctx.clip();
+
+    ctx.fillStyle = "#fff7ee";
+    ctx.fillRect(56, 94, 48, 196);
+
+    ctx.fillStyle = "#d9434e";
+    for (let sy = 70; sy < 300; sy += 30) {
+      ctx.beginPath();
+      ctx.moveTo(54, sy);
+      ctx.lineTo(106, sy - 20);
+      ctx.lineTo(106, sy - 6);
+      ctx.lineTo(54, sy + 14);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 立体圆柱光影
+    const shade = ctx.createLinearGradient(60, 0, 100, 0);
+    shade.addColorStop(0, "rgba(90, 28, 36, 0.24)");
+    shade.addColorStop(0.35, "rgba(255, 255, 255, 0.35)");
+    shade.addColorStop(1, "rgba(70, 20, 28, 0.32)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(58, 94, 44, 196);
+    ctx.restore();
+
+    cache.mainCandle = c.toDataURL("image/png");
+    return cache.mainCandle;
+  }
+
+  function getSideSlenderCandleUrl() {
+    if (cache.sideCandle) return cache.sideCandle;
+    const c = document.createElement("canvas");
+    c.width = 90;
+    c.height = 220;
+    const ctx = c.getContext("2d");
+
+    // 温暖水滴烛火光晕
+    const glow = ctx.createRadialGradient(45, 48, 2, 45, 48, 38);
+    glow.addColorStop(0, "rgba(255, 252, 220, 0.95)");
+    glow.addColorStop(0.45, "rgba(255, 206, 112, 0.45)");
+    glow.addColorStop(1, "rgba(255, 175, 80, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(45, 48, 38, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 烛火水滴芯
+    ctx.beginPath();
+    ctx.moveTo(45, 26);
+    ctx.quadraticCurveTo(55, 46, 45, 60);
+    ctx.quadraticCurveTo(35, 46, 45, 26);
+    ctx.closePath();
+    const fg = ctx.createLinearGradient(45, 26, 45, 60);
+    fg.addColorStop(0, "#ffffff");
+    fg.addColorStop(0.6, "#ffe27a");
+    fg.addColorStop(1, "#f59e36");
+    ctx.fillStyle = fg;
+    ctx.fill();
+
+    // 纤细香槟粉白烛身
+    const bodyG = ctx.createLinearGradient(39, 0, 51, 0);
+    bodyG.addColorStop(0, "#e6c9c2");
+    bodyG.addColorStop(0.45, "#fffaf5");
+    bodyG.addColorStop(1, "#d8b4ad");
+    ctx.fillStyle = bodyG;
+    ctx.beginPath();
+    ctx.moveTo(40, 66);
+    ctx.lineTo(50, 66);
+    ctx.lineTo(50, 198);
+    ctx.quadraticCurveTo(45, 203, 40, 198);
+    ctx.closePath();
+    ctx.fill();
+
+    cache.sideCandle = c.toDataURL("image/png");
+    return cache.sideCandle;
   }
 
   function getOrnamentUrl(kind) {
@@ -258,7 +385,8 @@ window.UniverseArt = (function () {
 
   return {
     getTreeTopperUrl: getTreeTopperUrl,
-    getCakeTopperUrl: getCakeTopperUrl,
+    getMainStripedCandleUrl: getMainStripedCandleUrl,
+    getSideSlenderCandleUrl: getSideSlenderCandleUrl,
     getOrnamentUrl: getOrnamentUrl,
     getPlaceholderPhotoUrl: getPlaceholderPhotoUrl,
     buildPolaroidBackHtml: buildPolaroidBackHtml
