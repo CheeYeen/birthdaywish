@@ -1,0 +1,255 @@
+/**
+ * ============================================================================
+ * ♫ 高八度清脆水晶八音盒引擎 V2 (js/music.js)
+ * - 还原真实 Sankyo 18 音机械八音盒声学特征：
+ *   1) C 大调高八度清脆银铃音区 (G5 = 784Hz ~ G6 = 1568Hz)，彻底告别低沉电子风琴感
+ *   2) 三层物理金属音齿泛音包络：2.5ms 拨齿瞬态冲击 + 5.4倍频非谐波金属清脆“叮”声 + 快速自然衰减（绝不糊音）
+ *   3) 真实立体声卷积混响 (ConvolverNode 丝绒厅堂脉冲响应)，无任何突兀回声延迟
+ *   4) 严格校准 3/4 拍《Happy Birthday》原版乐谱与轻巧分解和弦伴奏
+ * ============================================================================
+ */
+
+window.MusicBox = (function () {
+  let ctx = null;
+  let dryGain = null;
+  let wetGain = null;
+  let convolver = null;
+  let isPlaying = false;
+  let loopTimer = null;
+  let activeNodes = [];
+  let htmlAudio = null;
+
+  // C 大调清脆高八度水晶八音盒音阶频率表
+  const NOTE_FREQ = {
+    F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
+    C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, B5: 987.77,
+    C6: 1046.50, D6: 1174.66, E6: 1318.51, F6: 1396.91, G6: 1567.98, C7: 2093.00
+  };
+
+  // 纯正 C 大调 3/4 拍八音盒编曲：[音名, 起始拍, 力度]
+  const SCORE = [
+    // 轻盈前奏琶音
+    ["C5", 0.0, 0.32], ["E5", 0.45, 0.35], ["G5", 0.90, 0.38], ["C6", 1.35, 0.44],
+
+    // 第 1 句：Hap-py | Birth-day to | you ~
+    ["G5", 2.50, 0.78], ["G5", 3.18, 0.68],
+    ["A5", 3.50, 0.90], ["C5", 3.50, 0.30], ["F5", 4.00, 0.24],
+    ["G5", 4.50, 0.82], ["E5", 4.50, 0.28],
+    ["C6", 5.50, 0.92], ["E5", 5.50, 0.30],
+    ["B5", 6.50, 0.88], ["G4", 6.50, 0.30], ["D5", 7.25, 0.26], ["G5", 7.85, 0.24],
+
+    // 第 2 句：Hap-py | Birth-day to | you ~
+    ["G5", 8.50, 0.78], ["G5", 9.18, 0.68],
+    ["A5", 9.50, 0.90], ["D5", 9.50, 0.28],
+    ["G5", 10.50, 0.82], ["B4", 10.50, 0.26],
+    ["D6", 11.50, 0.94], ["F5", 11.50, 0.30],
+    ["C6", 12.50, 0.90], ["C5", 12.50, 0.32], ["E5", 13.25, 0.28], ["G5", 13.85, 0.25],
+
+    // 第 3 句：Hap-py | Birth-day dear | Star ~ (带八音盒自然呼吸延长)
+    ["G5", 14.50, 0.80], ["G5", 15.18, 0.70],
+    ["G6", 15.50, 0.98], ["C5", 15.50, 0.32], ["E5", 15.56, 0.30],
+    ["E6", 16.50, 0.86], ["G5", 16.50, 0.28],
+    ["C6", 17.50, 0.86], ["E5", 17.50, 0.28],
+    ["B5", 18.50, 0.84], ["F4", 18.50, 0.30], ["D5", 19.00, 0.24],
+    ["A5", 19.55, 0.86], ["C5", 19.55, 0.28], ["F5", 20.15, 0.24],
+
+    // 第 4 句：Hap-py | Birth-day to | you ~
+    ["F6", 21.00, 0.84], ["F6", 21.68, 0.74],
+    ["E6", 22.00, 0.92], ["G4", 22.00, 0.30], ["C5", 22.05, 0.28],
+    ["C6", 23.00, 0.84], ["E5", 23.00, 0.28],
+    ["D6", 24.00, 0.90], ["G4", 24.00, 0.30], ["B4", 24.05, 0.26],
+    ["C6", 25.05, 0.96], ["C5", 25.00, 0.34], ["E5", 25.06, 0.32], ["G5", 25.12, 0.32],
+
+    // 晶莹尾奏小泛音
+    ["G5", 26.20, 0.36], ["C6", 26.75, 0.38], ["E6", 27.30, 0.36], ["G6", 27.90, 0.32]
+  ];
+
+  const BEAT_SEC = 0.50; // 轻巧灵动的八音盒节拍速度
+  const TOTAL_BEATS = 30.5;
+
+  // 生成平滑细腻的立体声丝绒厅堂混响脉冲（完全替代生硬回声延迟！）
+  function createVelvetReverbImpulse(audioCtx, durationSec) {
+    const rate = audioCtx.sampleRate;
+    const length = Math.floor(rate * durationSec);
+    const impulse = audioCtx.createBuffer(2, length, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < length; i++) {
+        const t = i / length;
+        // 早期轻微渐入 + 指数衰减柔光空气尾音
+        const env = Math.pow(1 - t, 3.2) * Math.min(1, i / (rate * 0.012));
+        const white = (Math.random() * 2 - 1);
+        lp = lp * 0.72 + white * 0.28; // 柔和低通滤波，去掉刺耳高频噪点
+        data[i] = lp * env * 0.55;
+      }
+    }
+    return impulse;
+  }
+
+  function ensureContext() {
+    if (!ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      ctx = new AudioCtx();
+
+      const cfgVol = (window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 0.65;
+
+      dryGain = ctx.createGain();
+      dryGain.gain.value = cfgVol * 0.52;
+
+      wetGain = ctx.createGain();
+      wetGain.gain.value = cfgVol * 0.24;
+
+      convolver = ctx.createConvolver();
+      convolver.buffer = createVelvetReverbImpulse(ctx, 1.45);
+
+      dryGain.connect(ctx.destination);
+      convolver.connect(wetGain);
+      wetGain.connect(ctx.destination);
+    }
+    if (ctx.state === "suspended") {
+      ctx.resume();
+    }
+    return ctx;
+  }
+
+  // 触发单根机械八音盒金属音齿（清脆瞬态拨击 + 短促清亮余韵，绝不拖泥带水）
+  function pluckMusicBoxPin(freq, startTime, velocity) {
+    if (!ctx || !freq || velocity <= 0) return;
+
+    // 1. 音齿主谐振（清亮高音正弦波，先快速回落再轻柔消散）
+    const oscMain = ctx.createOscillator();
+    const gMain = ctx.createGain();
+    oscMain.type = "sine";
+    oscMain.frequency.setValueAtTime(freq, startTime);
+
+    const peak = velocity * 0.34;
+    gMain.gain.setValueAtTime(0.0001, startTime);
+    gMain.gain.linearRampToValueAtTime(peak, startTime + 0.0028);
+    gMain.gain.exponentialRampToValueAtTime(peak * 0.26, startTime + 0.13);
+    gMain.gain.exponentialRampToValueAtTime(0.0004, startTime + 0.92);
+
+    oscMain.connect(gMain);
+    gMain.connect(dryGain);
+    gMain.connect(convolver);
+    oscMain.start(startTime);
+    oscMain.stop(startTime + 0.96);
+
+    // 2. 高八度水晶泛音（赋予晶莹剔透感）
+    const oscOct = ctx.createOscillator();
+    const gOct = ctx.createGain();
+    oscOct.type = "sine";
+    oscOct.frequency.setValueAtTime(freq * 2.0, startTime);
+
+    gOct.gain.setValueAtTime(0.0001, startTime);
+    gOct.gain.linearRampToValueAtTime(velocity * 0.085, startTime + 0.002);
+    gOct.gain.exponentialRampToValueAtTime(0.0003, startTime + 0.24);
+
+    oscOct.connect(gOct);
+    gOct.connect(dryGain);
+    gOct.connect(convolver);
+    oscOct.start(startTime);
+    oscOct.stop(startTime + 0.26);
+
+    // 3. 机械音梳金属拨齿瞬态泛音 (5.41 倍非整倍频，仅持续 32ms，还原真实八音盒“叮”的金属敲击质感！)
+    if (freq * 5.41 < 16000) {
+      const oscPin = ctx.createOscillator();
+      const gPin = ctx.createGain();
+      oscPin.type = "sine";
+      oscPin.frequency.setValueAtTime(freq * 5.41, startTime);
+
+      gPin.gain.setValueAtTime(0.0001, startTime);
+      gPin.gain.linearRampToValueAtTime(velocity * 0.048, startTime + 0.0015);
+      gPin.gain.exponentialRampToValueAtTime(0.0002, startTime + 0.034);
+
+      oscPin.connect(gPin);
+      gPin.connect(dryGain);
+      oscPin.start(startTime);
+      oscPin.stop(startTime + 0.038);
+    }
+
+    activeNodes.push(oscMain, oscOct);
+  }
+
+  function clearScheduledNodes() {
+    while (activeNodes.length > 0) {
+      const n = activeNodes.pop();
+      try { n.stop(); n.disconnect(); } catch (e) {}
+    }
+  }
+
+  function scheduleSongIteration() {
+    if (!isPlaying || !ctx) return;
+    activeNodes = [];
+    const baseTime = ctx.currentTime + 0.06;
+
+    SCORE.forEach(function (item) {
+      const f = NOTE_FREQ[item[0]];
+      if (f && item[2] > 0) {
+        pluckMusicBoxPin(f, baseTime + item[1] * BEAT_SEC, item[2]);
+      }
+    });
+
+    loopTimer = setTimeout(scheduleSongIteration, TOTAL_BEATS * BEAT_SEC * 1000);
+  }
+
+  // 火漆开启 / 卡片翻面的清脆水晶星尘音
+  function playSparkleChime() {
+    const c = ensureContext();
+    if (!c) return;
+    const now = c.currentTime + 0.01;
+    [1046.50, 1318.51, 1567.98, 2093.00].forEach(function (f, i) {
+      pluckMusicBoxPin(f, now + i * 0.055, 0.34);
+    });
+  }
+
+  function start() {
+    const customMp3 = window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.customMp3Path;
+    if (customMp3 && customMp3.trim() !== "") {
+      if (!htmlAudio) {
+        htmlAudio = new Audio(customMp3);
+        htmlAudio.loop = true;
+        htmlAudio.volume = (window.BIRTHDAY_CONFIG.music.volume || 0.65);
+      }
+      htmlAudio.play().catch(function () {});
+      isPlaying = true;
+      return true;
+    }
+
+    const c = ensureContext();
+    if (!c) return false;
+    if (isPlaying) return true;
+    isPlaying = true;
+    clearTimeout(loopTimer);
+    scheduleSongIteration();
+    return true;
+  }
+
+  function stop() {
+    isPlaying = false;
+    clearTimeout(loopTimer);
+    clearScheduledNodes();
+    if (htmlAudio) {
+      htmlAudio.pause();
+    }
+  }
+
+  function toggle() {
+    if (isPlaying) {
+      stop();
+      return false;
+    } else {
+      start();
+      return true;
+    }
+  }
+
+  return {
+    start: start,
+    stop: stop,
+    toggle: toggle,
+    playSparkleChime: playSparkleChime,
+    get isPlaying() { return isPlaying; }
+  };
+})();
