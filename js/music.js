@@ -222,6 +222,17 @@ window.MusicBox = (function () {
     });
   }
 
+  // 吹灭蜡烛许愿成真的梦幻水晶竖琴八音盒上行琶音
+  function playWishGranted() {
+    const c = ensureContext();
+    if (!c) return;
+    const now = c.currentTime + 0.02;
+    const harpNotes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98, 2093.00];
+    harpNotes.forEach(function (f, i) {
+      pluckMusicBoxPin(f, now + i * 0.078, 0.36 + i * 0.015);
+    });
+  }
+
   // Haaland #9 vs Olise #17 两套截然不同的专属庆祝音效
   function playGoalCelebration(player) {
     const c = ensureContext();
@@ -294,6 +305,7 @@ window.MusicBox = (function () {
     toggle: toggle,
     playSparkleChime: playSparkleChime,
     playCharmBounce: playCharmBounce,
+    playWishGranted: playWishGranted,
     playGoalCelebration: playGoalCelebration,
     get isPlaying() { return isPlaying; }
   };

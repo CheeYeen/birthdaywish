@@ -48,6 +48,11 @@ window.BIRTHDAY_CONFIG = {
     musicOn: "♫ 音乐开启",
     musicOff: "♫ 音乐暂停",
     reopenLetter: "✉ 重看信件",
+    wishPromptBtn: "🕯️ 闭眼许个愿 · 点此吹蜡烛",
+    wishMicBlowBtn: "🌬️ 对着麦克风呼气 · 或按住吹灭",
+    wishHoldBlowBtn: "🌬️ 默念心愿 · 按住或轻触吹灭蜡烛",
+    wishRelightBtn: "🔥 重新点亮蜡烛",
+    wishGrantedBanner: "✨ Wish Granted · 愿你岁岁皆如愿 ✨",
     gestureHintDesktop: "✦ 拖拽旋转 · 滚轮/双击穿梭星河 · 轻触树间信物与相纸皆有惊喜",
     gestureHintMobile: "✦ 滑动旋转 · 双指缩放星河 · 轻触树间信物与相纸皆有惊喜"
   },

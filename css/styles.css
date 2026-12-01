@@ -605,6 +605,14 @@ html, body {
   box-shadow: 0 0 36px rgba(220, 28, 60, 0.78), 0 12px 28px rgba(0, 0, 0, 0.45);
 }
 
+.goal-banner.is-wish {
+  background: linear-gradient(135deg, rgba(44, 28, 42, 0.88) 0%, rgba(76, 44, 62, 0.92) 100%);
+  color: #fff5df;
+  border: 1.5px solid rgba(255, 222, 158, 0.88);
+  box-shadow: 0 0 42px rgba(255, 206, 136, 0.65), 0 12px 28px rgba(0, 0, 0, 0.5);
+  letter-spacing: 0.12em;
+}
+
 /* 3D 挂件：真实 3D 泡泡玛特星星人顶饰、3D 玫瑰金放大镜/兰花/礼盒/金球、暖调拍立得 */
 .bb-item {
   position: absolute;
@@ -634,16 +642,36 @@ html, body {
 }
 
 .bb-candle {
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
   transform-origin: center bottom;
-  filter: drop-shadow(0 0 16px rgba(255, 214, 128, 0.72));
+  filter: drop-shadow(0 0 16px rgba(255, 214, 128, 0.75));
+  transition: filter 0.35s ease;
 }
 
-.bb-candle img {
+.bb-candle.is-unlit {
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.48));
+}
+
+.bb-candle .candle-body-img {
+  position: relative;
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
+  pointer-events: none;
+}
+
+.bb-candle .candle-flame-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  transform-origin: 50% 28%;
+  will-change: transform, opacity;
 }
 
 .bb-ornament {
@@ -855,6 +883,77 @@ html, body {
   letter-spacing: 0.07em;
   color: rgba(218, 198, 192, 0.46);
   pointer-events: none;
+}
+
+/* ==================== 生日蛋糕专属：许愿吹蜡烛双通道胶囊按钮 ==================== */
+.cake-wish-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: calc(clamp(18px, 3.4vh, 32px) + 58px);
+  transform: translateX(-50%) translateY(0);
+  z-index: 7;
+  transition: opacity 0.38s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cake-wish-wrap.is-hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(12px) scale(0.95);
+  pointer-events: none;
+}
+
+.wish-candle-btn {
+  position: relative;
+  overflow: hidden;
+  appearance: none;
+  border: 1px solid rgba(255, 224, 162, 0.62);
+  background: rgba(38, 24, 34, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #fff6e4;
+  font-size: clamp(12.5px, 1.1vw, 14px);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  padding: 9px 22px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), 0 0 24px rgba(255, 206, 128, 0.28);
+  transition: transform 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.wish-candle-btn:hover {
+  transform: translateY(-1px) scale(1.02);
+  border-color: rgba(255, 232, 184, 0.92);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.56), 0 0 30px rgba(255, 214, 142, 0.48);
+}
+
+.wish-candle-btn.is-listening {
+  border-color: rgba(255, 218, 148, 0.95);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.56), 0 0 32px rgba(255, 204, 124, 0.62);
+  animation: wishPulseGlow 1.6s ease-in-out infinite;
+}
+
+@keyframes wishPulseGlow {
+  0%, 100% { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.54), 0 0 22px rgba(255, 204, 124, 0.42); }
+  50% { box-shadow: 0 10px 32px rgba(0, 0, 0, 0.58), 0 0 38px rgba(255, 218, 152, 0.82); }
+}
+
+.wish-breath-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(246, 172, 198, 0.58) 0%, rgba(255, 222, 146, 0.72) 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  transition: transform 0.06s linear;
+}
+
+.wish-btn-label {
+  position: relative;
+  z-index: 1;
 }
 
 /* ==================== 底部磨砂胶囊控制栏（1:1 复刻预览图底栏） ==================== */
@@ -1164,8 +1263,7 @@ html, body {
 /* ==================== 手机竖屏自适应排版（1:1 复刻手机端三层蛋糕预览图） ==================== */
 @media (max-width: 899px) {
   .top-tagline,
-  .brand-mark,
-  #btn-reopen-letter {
+  .brand-mark {
     display: none;
   }
 
@@ -1221,6 +1319,19 @@ html, body {
     font-size: 11px;
     color: rgba(238, 214, 222, 0.68);
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  }
+
+  .universe-stage.is-cake-mode .gesture-hint {
+    opacity: 0;
+  }
+
+  .cake-wish-wrap {
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 54px);
+  }
+
+  .wish-candle-btn {
+    padding: 8px 18px;
+    font-size: 12.5px;
   }
 
   .mode-dock {

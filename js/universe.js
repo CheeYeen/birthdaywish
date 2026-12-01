@@ -24,6 +24,10 @@
   const elMusicToggle = document.getElementById("btn-music-toggle");
   const elReopenLetter = document.getElementById("btn-reopen-letter");
   const elRandomCardBtn = document.getElementById("btn-random-card");
+  const elCakeWishWrap = document.getElementById("cake-wish-wrap");
+  const elWishBtn = document.getElementById("btn-wish-candle");
+  const elWishFill = document.getElementById("wish-breath-fill");
+  const elWishLabel = document.getElementById("wish-btn-label");
 
   const isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
 
@@ -231,6 +235,7 @@
     setText("btn-random-card", ui.randomBtn || "✦ 随机抽卡");
     setText("btn-reopen-letter", ui.reopenLetter || "✉ 重看信件");
     setText("btn-music-toggle", ui.musicOn || "♫ 音乐开启");
+    setText("wish-btn-label", ui.wishPromptBtn || "🕯️ 闭眼许个愿 · 点此吹蜡烛");
     setText(
       "gesture-hint",
       isTouchDevice
@@ -353,6 +358,11 @@
 
   elReopenLetter.addEventListener("click", function () {
     closeCardModal();
+    stopMicStream();
+    resetCandlesToLit();
+    if (elCakeWishWrap) elCakeWishWrap.classList.add("is-hidden");
+    elUniverseStage.classList.remove("is-cake-mode");
+
     MUSIC.stop();
     updateMusicButtonUI();
 
@@ -837,6 +847,11 @@
       p.x += p.vx;
       p.y += p.vy;
       p.vy += (p.gravity !== undefined ? p.gravity : 0.012);
+      if (p.swayPhase !== undefined) {
+        p.swayPhase += 0.068;
+        p.x += Math.sin(p.swayPhase) * 0.45;
+      }
+      if (p.growRate) p.size += p.growRate;
       if (p.rot !== undefined) p.rot += p.vRot || 0;
       p.alpha -= p.decay;
       if (p.alpha <= 0) {
@@ -848,10 +863,19 @@
       trailCtx.globalAlpha = Math.min(1, p.alpha);
       trailCtx.fillStyle = p.color;
       trailCtx.shadowColor = p.color;
-      trailCtx.shadowBlur = 9;
+      trailCtx.shadowBlur = p.kind === "smoke" ? 0 : 9;
       trailCtx.translate(p.x, p.y);
 
-      if (p.kind === "star") {
+      if (p.kind === "smoke") {
+        const sg = trailCtx.createRadialGradient(0, 0, 0.5, 0, 0, p.size);
+        sg.addColorStop(0, "rgba(252, 238, 244, 0.62)");
+        sg.addColorStop(0.55, "rgba(232, 212, 226, 0.24)");
+        sg.addColorStop(1, "rgba(232, 212, 226, 0)");
+        trailCtx.fillStyle = sg;
+        trailCtx.beginPath();
+        trailCtx.arc(0, 0, p.size, 0, Math.PI * 2);
+        trailCtx.fill();
+      } else if (p.kind === "star") {
         const r = p.size * 1.9;
         trailCtx.beginPath();
         trailCtx.moveTo(0, -r);
@@ -1132,16 +1156,29 @@
   candleSpecs.forEach(function (cs) {
     const cel = document.createElement("div");
     cel.className = "bb-item bb-candle";
-    const cimg = document.createElement("img");
-    cimg.src = cs.isMain ? ART.getMainStripedCandleUrl() : ART.getSideSlenderCandleUrl();
-    cimg.alt = "Birthday Candle";
-    cel.appendChild(cimg);
+
+    const bodyImg = document.createElement("img");
+    bodyImg.className = "candle-body-img";
+    bodyImg.src = cs.isMain ? ART.getMainCandleBodyUrl() : ART.getSideCandleBodyUrl();
+    bodyImg.alt = "Birthday Candle";
+
+    const flameImg = document.createElement("img");
+    flameImg.className = "candle-flame-img";
+    flameImg.src = cs.isMain ? ART.getMainCandleFlameUrl() : ART.getSideCandleFlameUrl();
+    flameImg.alt = "";
+
+    cel.appendChild(bodyImg);
+    cel.appendChild(flameImg);
     bbLayer.appendChild(cel);
 
     const cItem = {
       kind: "candle",
       isMain: cs.isMain,
       el: cel,
+      flameEl: flameImg,
+      flameScale: 1.0,
+      lastWickSx: 0,
+      lastWickSy: 0,
       wPx: cs.w,
       hPx: cs.h,
       alpha: 0,
@@ -1152,7 +1189,10 @@
       tgt: [cs.cx, cs.hiddenY, cs.cz],
       tree: [cs.cx, cs.hiddenY, cs.cz],
       cake: [cs.cx, cs.activeY, cs.cz],
-      galaxy: [cs.cx, cs.hiddenY, cs.cz]
+      galaxy: [cs.cx, cs.hiddenY, cs.cz],
+      onClick: function () {
+        handleCandleDirectTap();
+      }
     };
     candleItems.push(cItem);
     billboards.push(cItem);
@@ -1406,6 +1446,268 @@
     });
   }
 
+  // ==================== 7.5 生日蛋糕专属：许愿 & 麦克风/长按双通道吹蜡烛引擎 ====================
+  const wishState = {
+    phase: "idle",        // "idle" | "wishing" | "blown"
+    candlesLit: true,
+    blowProgress: 0.0,
+    windForce: 0.0,
+    isHoldingBtn: false,
+    holdDownAt: 0,
+    autoGustUntil: 0,
+    micStream: null,
+    micAudioCtx: null,
+    micAnalyser: null,
+    micDataArr: null,
+    micReady: false,
+    dimFactor: 1.0,
+    blownAtMs: 0
+  };
+
+  function stopMicStream() {
+    wishState.micReady = false;
+    wishState.micAnalyser = null;
+    wishState.micDataArr = null;
+    if (wishState.micStream) {
+      try {
+        wishState.micStream.getTracks().forEach(function (t) { t.stop(); });
+      } catch (e) {}
+      wishState.micStream = null;
+    }
+    if (wishState.micAudioCtx) {
+      try { wishState.micAudioCtx.close(); } catch (e) {}
+      wishState.micAudioCtx = null;
+    }
+  }
+
+  function resetWishBarToIdle() {
+    const ui = CFG.uiLabels || {};
+    wishState.phase = "idle";
+    wishState.blowProgress = 0;
+    wishState.windForce = 0;
+    wishState.isHoldingBtn = false;
+    wishState.autoGustUntil = 0;
+    if (elWishBtn) elWishBtn.classList.remove("is-listening");
+    if (elWishFill) elWishFill.style.transform = "scaleX(0)";
+    if (elWishLabel) {
+      elWishLabel.textContent = wishState.candlesLit
+        ? (ui.wishPromptBtn || "🕯️ 闭眼许个愿 · 点此吹蜡烛")
+        : (ui.wishRelightBtn || "🔥 重新点亮蜡烛");
+    }
+  }
+
+  function resetCandlesToLit() {
+    wishState.candlesLit = true;
+    wishState.dimFactor = 1.0;
+    wishState.blownAtMs = 0;
+    candleItems.forEach(function (c) {
+      c.flameScale = 1.0;
+      c.el.classList.remove("is-unlit");
+    });
+    resetWishBarToIdle();
+  }
+
+  function enterWishingMode() {
+    if (!wishState.candlesLit) {
+      relightCandles();
+      return;
+    }
+    const ui = CFG.uiLabels || {};
+    wishState.phase = "wishing";
+    wishState.blowProgress = 0;
+    wishState.windForce = 0;
+    wishState.isHoldingBtn = false;
+    wishState.autoGustUntil = 0;
+
+    if (elWishBtn) elWishBtn.classList.add("is-listening");
+    if (elWishFill) elWishFill.style.transform = "scaleX(0)";
+    if (elWishLabel) {
+      elWishLabel.textContent = ui.wishHoldBlowBtn || "🌬️ 默念心愿 · 按住或轻触吹灭蜡烛";
+    }
+    MUSIC.playSparkleChime();
+
+    // 尝试开启真实麦克风吹气检测（关闭浏览器降噪，以便精准捕捉吹气的柔和低频气流声！）
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      }).then(function (stream) {
+        if (wishState.phase !== "wishing" || currentMode !== "cake") {
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const mCtx = new AudioCtx();
+        if (mCtx.state === "suspended") mCtx.resume();
+        const src = mCtx.createMediaStreamSource(stream);
+        const analyser = mCtx.createAnalyser();
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.42;
+        src.connect(analyser);
+
+        wishState.micStream = stream;
+        wishState.micAudioCtx = mCtx;
+        wishState.micAnalyser = analyser;
+        wishState.micDataArr = new Uint8Array(analyser.frequencyBinCount);
+        wishState.micReady = true;
+
+        if (elWishLabel && wishState.phase === "wishing") {
+          elWishLabel.textContent = ui.wishMicBlowBtn || "🌬️ 对着麦克风呼气 · 或按住吹灭";
+        }
+      }).catch(function () {
+        // 未授权或本地 file:// 打开时静默保持按住/轻触吹灭通道，零报错不打断氛围
+      });
+    }
+  }
+
+  function extinguishCandles() {
+    if (!wishState.candlesLit) return;
+    const ui = CFG.uiLabels || {};
+    wishState.phase = "blown";
+    wishState.candlesLit = false;
+    wishState.blowProgress = 0;
+    wishState.windForce = 0;
+    wishState.isHoldingBtn = false;
+    wishState.autoGustUntil = 0;
+    wishState.blownAtMs = performance.now();
+
+    stopMicStream();
+
+    if (elWishBtn) elWishBtn.classList.remove("is-listening");
+    if (elWishFill) elWishFill.style.transform = "scaleX(0)";
+    if (elWishLabel) {
+      elWishLabel.textContent = ui.wishRelightBtn || "🔥 重新点亮蜡烛";
+    }
+
+    // 5 根蜡烛烛芯同时升起袅袅珠光青烟 + 飞向星空的许愿金粉！
+    candleItems.forEach(function (c) {
+      c.el.classList.add("is-unlit");
+      if (c.lastWickSx > 0 && c.lastWickSy > 0) {
+        for (let s = 0; s < 7; s++) {
+          trailParticles.push({
+            kind: "smoke",
+            x: c.lastWickSx + (Math.random() - 0.5) * 4,
+            y: c.lastWickSy - s * 2,
+            vx: 0.28 + Math.random() * 0.35,
+            vy: -0.75 - Math.random() * 0.65,
+            gravity: -0.008,
+            swayPhase: Math.random() * Math.PI * 2,
+            size: (c.isMain ? 5.2 : 3.8) + Math.random() * 2.0,
+            growRate: 0.14,
+            color: "#f6e8f0",
+            alpha: 0.68,
+            decay: 0.009 + Math.random() * 0.004
+          });
+        }
+        for (let k = 0; k < 6; k++) {
+          trailParticles.push({
+            kind: k % 2 === 0 ? "star" : "dot",
+            x: c.lastWickSx + (Math.random() - 0.5) * 10,
+            y: c.lastWickSy,
+            vx: (Math.random() - 0.5) * 1.8,
+            vy: -1.4 - Math.random() * 2.2,
+            gravity: -0.012,
+            size: 2.2 + Math.random() * 2.6,
+            color: k % 2 === 0 ? "#ffe596" : "#ffc2dc",
+            alpha: 0.95,
+            decay: 0.014 + Math.random() * 0.008
+          });
+        }
+      }
+    });
+
+    // 微暗 0.25s 后：响起梦幻许愿竖琴琶音 + 漫天许愿流星雨划过 + 浮现烫金心愿成真横幅！
+    setTimeout(function () {
+      if (wishState.candlesLit) return;
+      MUSIC.playWishGranted();
+      showGoalBanner(
+        ui.wishGrantedBanner || "✨ Wish Granted · 愿你岁岁皆如愿 ✨",
+        "is-wish"
+      );
+      [0, 240, 500, 780, 1080, 1400, 1750].forEach(function (delayMs) {
+        setTimeout(spawnMeteor, delayMs);
+      });
+    }, 240);
+  }
+
+  function relightCandles() {
+    const ui = CFG.uiLabels || {};
+    wishState.candlesLit = true;
+    wishState.phase = "idle";
+    wishState.blowProgress = 0;
+    wishState.windForce = 0;
+    wishState.dimFactor = 1.0;
+    wishState.blownAtMs = 0;
+
+    candleItems.forEach(function (c) {
+      c.el.classList.remove("is-unlit");
+      if (c.lastWickSx > 0 && c.lastWickSy > 0) {
+        spawnBurst(c.lastWickSx, c.lastWickSy, c.isMain ? 16 : 9);
+      }
+    });
+
+    if (elWishBtn) elWishBtn.classList.remove("is-listening");
+    if (elWishFill) elWishFill.style.transform = "scaleX(0)";
+    if (elWishLabel) {
+      elWishLabel.textContent = ui.wishPromptBtn || "🕯️ 闭眼许个愿 · 点此吹蜡烛";
+    }
+    MUSIC.playSparkleChime();
+  }
+
+  function handleCandleDirectTap() {
+    if (currentMode !== "cake") return;
+    if (!wishState.candlesLit || wishState.phase === "blown") {
+      relightCandles();
+    } else if (wishState.phase === "idle") {
+      enterWishingMode();
+    } else if (wishState.phase === "wishing") {
+      wishState.autoGustUntil = performance.now() + 520;
+    }
+  }
+
+  if (elWishBtn) {
+    let downPhase = "";
+
+    elWishBtn.addEventListener("pointerdown", function (e) {
+      e.stopPropagation();
+      downPhase = wishState.phase;
+      if (wishState.phase === "wishing") {
+        wishState.isHoldingBtn = true;
+        wishState.holdDownAt = performance.now();
+      }
+    });
+
+    const endWishHold = function () {
+      if (downPhase === "wishing") {
+        const heldMs = performance.now() - wishState.holdDownAt;
+        if (heldMs < 350 && wishState.phase === "wishing" && wishState.candlesLit) {
+          // 轻触一下也温柔吹出一口持续 0.52 秒的微风将蜡烛吹灭
+          wishState.autoGustUntil = performance.now() + 520;
+        }
+      }
+      wishState.isHoldingBtn = false;
+    };
+
+    window.addEventListener("pointerup", endWishHold);
+    window.addEventListener("pointercancel", endWishHold);
+
+    elWishBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (downPhase === "wishing") {
+        downPhase = "";
+        return;
+      }
+      downPhase = "";
+      if (!wishState.candlesLit || wishState.phase === "blown") {
+        relightCandles();
+      } else if (wishState.phase === "idle") {
+        enterWishingMode();
+      } else if (wishState.phase === "wishing") {
+        wishState.autoGustUntil = performance.now() + 520;
+      }
+    });
+  }
+
   function switchMode(mode) {
     if (mode !== "tree" && mode !== "cake" && mode !== "galaxy") return;
     if (introState.active) finishIntroImmediately();
@@ -1415,6 +1717,22 @@
       targetCamDist = 5.45;
     } else {
       targetCamDist = 4.35;
+    }
+
+    elUniverseStage.classList.toggle("is-cake-mode", mode === "cake");
+    if (elCakeWishWrap) {
+      elCakeWishWrap.classList.toggle("is-hidden", mode !== "cake");
+    }
+    if (mode !== "cake") {
+      stopMicStream();
+      if (wishState.phase === "wishing") {
+        resetWishBarToIdle();
+      }
+    } else if (elWishLabel) {
+      const ui = CFG.uiLabels || {};
+      elWishLabel.textContent = wishState.candlesLit
+        ? (ui.wishPromptBtn || "🕯️ 闭眼许个愿 · 点此吹蜡烛")
+        : (ui.wishRelightBtn || "🔥 重新点亮蜡烛");
     }
 
     applyTargetsForMode(mode, false);
@@ -1544,7 +1862,7 @@
   let glProgram = null;
   let posBuffer, colBuffer, sizeBuffer, phaseBuffer, brightBuffer, revealBuffer;
   let aPosLoc, aColLoc, aSizeLoc, aPhaseLoc, aBrightLoc, aRevealLoc;
-  let uViewSizeLoc, uCenterLoc, uFocalLoc, uCamDistLoc, uTimeLoc, uDprLoc, uIntroProgLoc;
+  let uViewSizeLoc, uCenterLoc, uFocalLoc, uCamDistLoc, uTimeLoc, uDprLoc, uIntroProgLoc, uDimFactorLoc;
   let ctx2dFallback = null;
 
   function initWebGL() {
@@ -1568,6 +1886,7 @@
       uniform float uTime;
       uniform float uDpr;
       uniform float uIntroProg;
+      uniform float uDimFactor;
 
       varying vec3 vCol;
       varying float vAlpha;
@@ -1605,7 +1924,7 @@
 
         vCol = mix(aCol, vec3(1.0, 0.97, 0.86), ignite * 0.76);
         vIsBokeh = step(11.0, aSize);
-        vAlpha = twinkle * aBright * clamp(5.8 / depth, 0.28, 1.15) * introMask * (1.0 + 0.75 * ignite);
+        vAlpha = twinkle * aBright * clamp(5.8 / depth, 0.28, 1.15) * introMask * (1.0 + 0.75 * ignite) * uDimFactor;
       }
     `;
 
@@ -1679,6 +1998,7 @@
     uTimeLoc = gl.getUniformLocation(glProgram, "uTime");
     uDprLoc = gl.getUniformLocation(glProgram, "uDpr");
     uIntroProgLoc = gl.getUniformLocation(glProgram, "uIntroProg");
+    uDimFactorLoc = gl.getUniformLocation(glProgram, "uDimFactor");
 
     posBuffer = gl.createBuffer();
 
@@ -1895,6 +2215,54 @@
       worldPos[i3 + 2] = rz;
     }
 
+    // 生日蛋糕许愿吹蜡烛：实时采样麦克风呼气风力 + 长按/轻触风力 + 吹灭微暗绽放曲线
+    if (wishState.phase === "wishing" && wishState.candlesLit && currentMode === "cake") {
+      let micWind = 0.0;
+      if (wishState.micReady && wishState.micAnalyser && wishState.micDataArr) {
+        wishState.micAnalyser.getByteFrequencyData(wishState.micDataArr);
+        let lowSum = 0;
+        for (let b = 1; b <= 18; b++) lowSum += wishState.micDataArr[b];
+        const lowAvg = lowSum / 18;
+        micWind = clamp((lowAvg - 34) / 72, 0.0, 1.0);
+      }
+      const holdWind = wishState.isHoldingBtn ? 0.90 : 0.0;
+      const gustWind = (now < wishState.autoGustUntil) ? 0.96 : 0.0;
+      const activeWind = Math.max(micWind, holdWind, gustWind);
+
+      wishState.windForce += (activeWind - wishState.windForce) * 0.28;
+
+      if (activeWind > 0.10) {
+        wishState.blowProgress = Math.min(1.0, wishState.blowProgress + activeWind * 0.034);
+      } else {
+        wishState.blowProgress = Math.max(0.0, wishState.blowProgress - 0.0045);
+      }
+
+      if (elWishFill) {
+        elWishFill.style.transform = "scaleX(" + wishState.blowProgress.toFixed(3) + ")";
+      }
+
+      if (wishState.blowProgress >= 1.0) {
+        extinguishCandles();
+      }
+    } else {
+      wishState.windForce *= 0.85;
+    }
+
+    if (!wishState.candlesLit && wishState.blownAtMs > 0 && currentMode === "cake") {
+      const dtB = (now - wishState.blownAtMs) * 0.001;
+      let targetDim = 1.0;
+      if (dtB < 0.48) {
+        targetDim = 0.52; // 吹灭瞬间温馨微暗
+      } else if (dtB < 1.45) {
+        targetDim = 1.16; // 流星雨划过时星光璀璨绽放
+      } else {
+        targetDim = 1.0;
+      }
+      wishState.dimFactor += (targetDim - wishState.dimFactor) * 0.09;
+    } else {
+      wishState.dimFactor += (1.0 - wishState.dimFactor) * 0.10;
+    }
+
     if (gl && glProgram) {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -1907,6 +2275,7 @@
       gl.uniform1f(uTimeLoc, tSec);
       gl.uniform1f(uDprLoc, dpr);
       gl.uniform1f(uIntroProgLoc, introState.prog);
+      gl.uniform1f(uDimFactorLoc, wishState.dimFactor);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, worldPos, gl.DYNAMIC_DRAW);
@@ -2001,21 +2370,42 @@
           "translate3d(" + (sx - wPx * 0.5).toFixed(1) + "px," +
           (sy - hPx * 0.5).toFixed(1) + "px,0) scale(" + (persp * b.scaleMult).toFixed(3) + ")";
       } else if (b.kind === "candle") {
-        // 切换至蛋糕时稍微延迟一拍等粒子聚拢，再从蛋糕面缓缓向上伸展点亮；切走时迅速柔和收起
+        // 切换至蛋糕时从糖霜面向上生长；支持真实烛火跳动、呼气随风倾斜与吹灭熄火！
         const spd = b.targetAlpha > 0.5 ? 0.068 : 0.14;
         b.alpha += (b.targetAlpha - b.alpha) * spd;
         b.growY += (b.targetGrowY - b.growY) * spd;
         const a = clamp(b.alpha, 0, 1);
-        const flicker = 0.96 + 0.04 * Math.sin(tSec * 9.0 + bIdx * 2.1);
+
+        b.lastWickSx = sx;
+        b.lastWickSy = sy - hPx * 0.66 * persp * b.growY;
+
         b.el.style.width = wPx + "px";
         b.el.style.height = hPx + "px";
         b.el.style.opacity = a.toFixed(3);
-        b.el.style.pointerEvents = "none";
+        b.el.style.pointerEvents = (currentMode === "cake" && a > 0.6) ? "auto" : "none";
         b.el.style.zIndex = String(Math.round(1000 - depth * 100));
         b.el.style.transform =
           "translate3d(" + (sx - wPx * 0.5).toFixed(1) + "px," +
           (sy - hPx * 0.94).toFixed(1) + "px,0) scale(" +
-          (persp * flicker).toFixed(3) + "," + (persp * b.growY * flicker).toFixed(3) + ")";
+          persp.toFixed(3) + "," + (persp * b.growY).toFixed(3) + ")";
+
+        if (b.flameEl) {
+          const tgtFlame = wishState.candlesLit ? 1.0 : 0.0;
+          b.flameScale += (tgtFlame - b.flameScale) * (wishState.candlesLit ? 0.16 : 0.24);
+          if (b.flameScale <= 0.015) {
+            b.flameEl.style.opacity = "0";
+          } else {
+            const wf = wishState.windForce;
+            const naturalSway = Math.sin(tSec * 7.5 + bIdx * 1.9) * 4.2;
+            const windLeanDeg = wf * (28.0 + Math.sin(tSec * 36.0 + bIdx) * 12.0);
+            const fScaleX = b.flameScale * (0.95 + 0.06 * Math.sin(tSec * 11.0 + bIdx)) * (1.0 - wf * 0.28);
+            const fScaleY = b.flameScale * (0.94 + 0.09 * Math.cos(tSec * 9.5 + bIdx * 1.3)) * (1.0 + wf * 0.34);
+            b.flameEl.style.opacity = clamp(b.flameScale * (1.0 - wf * 0.22), 0, 1).toFixed(3);
+            b.flameEl.style.transform =
+              "rotate(" + (naturalSway + windLeanDeg).toFixed(1) + "deg) scale(" +
+              fScaleX.toFixed(3) + "," + fScaleY.toFixed(3) + ")";
+          }
+        }
       } else {
         // 拍立得与挂件保持 100% 实心不透明（杜绝交错透底重影），挂件支持戳一戳 Q 弹双跳形变动画
         const oa = introState.ornamentAlpha;
