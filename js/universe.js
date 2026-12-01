@@ -27,18 +27,34 @@
 
   const isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
 
-  // ==================== 1. 背景深空星点与十字星芒绘制 (#sky-canvas) ====================
+  // ==================== 1. 背景深空星点与偶发流星划过层 (#sky-canvas) ====================
   const skyCanvas = document.getElementById("sky-canvas");
   const skyCtx = skyCanvas.getContext("2d");
+  const skyStaticBuf = document.createElement("canvas");
+  const skyStaticCtx = skyStaticBuf.getContext("2d");
   let skyStars = [];
+  let skyW = window.innerWidth;
+  let skyH = window.innerHeight;
+  const meteors = [];
+  let nextMeteorAt = performance.now() + 3200;
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
 
   function initSkyStars() {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    skyW = w;
+    skyH = h;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     skyCanvas.width = Math.floor(w * dpr);
     skyCanvas.height = Math.floor(h * dpr);
     skyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    skyStaticBuf.width = skyCanvas.width;
+    skyStaticBuf.height = skyCanvas.height;
+    skyStaticCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     skyStars = [];
     const count = w < 768 ? 180 : 320;
@@ -53,30 +69,116 @@
       });
     }
     drawStaticSky(w, h);
+    skyCtx.clearRect(0, 0, w, h);
+    skyCtx.drawImage(skyStaticBuf, 0, 0, w, h);
   }
 
   function drawStaticSky(w, h) {
-    skyCtx.clearRect(0, 0, w, h);
+    skyStaticCtx.clearRect(0, 0, w, h);
     for (let i = 0; i < skyStars.length; i++) {
       const s = skyStars[i];
-      skyCtx.save();
-      skyCtx.globalAlpha = s.alpha;
-      skyCtx.fillStyle = s.col;
+      skyStaticCtx.save();
+      skyStaticCtx.globalAlpha = s.alpha;
+      skyStaticCtx.fillStyle = s.col;
       if (s.cross) {
         const cr = s.r * 3.4;
-        skyCtx.translate(s.x, s.y);
-        skyCtx.beginPath();
-        skyCtx.moveTo(0, -cr);
-        skyCtx.quadraticCurveTo(0, 0, cr, 0);
-        skyCtx.quadraticCurveTo(0, 0, 0, cr);
-        skyCtx.quadraticCurveTo(0, 0, -cr, 0);
-        skyCtx.quadraticCurveTo(0, 0, 0, -cr);
-        skyCtx.fill();
+        skyStaticCtx.translate(s.x, s.y);
+        skyStaticCtx.beginPath();
+        skyStaticCtx.moveTo(0, -cr);
+        skyStaticCtx.quadraticCurveTo(0, 0, cr, 0);
+        skyStaticCtx.quadraticCurveTo(0, 0, 0, cr);
+        skyStaticCtx.quadraticCurveTo(0, 0, -cr, 0);
+        skyStaticCtx.quadraticCurveTo(0, 0, 0, -cr);
+        skyStaticCtx.fill();
       } else {
-        skyCtx.beginPath();
-        skyCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        skyCtx.fill();
+        skyStaticCtx.beginPath();
+        skyStaticCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        skyStaticCtx.fill();
       }
+      skyStaticCtx.restore();
+    }
+  }
+
+  // 在夜空上半部远景生成一颗柔和细尾流星（每隔 4~8 秒偶尔划过，克制浪漫）
+  function spawnMeteor() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const fromRight = Math.random() < 0.68;
+    const angle = fromRight
+      ? (Math.PI * (0.78 + Math.random() * 0.07))   // 右上往左下斜掠
+      : (Math.PI * (0.15 + Math.random() * 0.07));  // 左上往右下斜掠
+    const speed = (w < 768 ? 8.5 : 11.5) + Math.random() * 3.5;
+    meteors.push({
+      x: fromRight ? (w * (0.35 + Math.random() * 0.58)) : (w * (0.08 + Math.random() * 0.52)),
+      y: h * (0.04 + Math.random() * 0.26),
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      tailLen: (w < 768 ? 95 : 145) + Math.random() * 45,
+      age: 0,
+      maxAge: 46 + Math.floor(Math.random() * 18)
+    });
+  }
+
+  let skyHadMeteors = false;
+  function updateAndDrawSky(now) {
+    if (now >= nextMeteorAt) {
+      spawnMeteor();
+      // 偶尔 18% 概率出现浪漫双子伴飞流星
+      if (Math.random() < 0.18) {
+        setTimeout(spawnMeteor, 260);
+      }
+      nextMeteorAt = now + 4200 + Math.random() * 4000;
+    }
+
+    if (meteors.length === 0) {
+      if (skyHadMeteors) {
+        skyCtx.clearRect(0, 0, skyW, skyH);
+        skyCtx.drawImage(skyStaticBuf, 0, 0, skyW, skyH);
+        skyHadMeteors = false;
+      }
+      return;
+    }
+
+    skyHadMeteors = true;
+    skyCtx.clearRect(0, 0, skyW, skyH);
+    skyCtx.drawImage(skyStaticBuf, 0, 0, skyW, skyH);
+
+    for (let i = meteors.length - 1; i >= 0; i--) {
+      const m = meteors[i];
+      m.x += m.vx;
+      m.y += m.vy;
+      m.age++;
+      if (m.age >= m.maxAge) {
+        meteors.splice(i, 1);
+        continue;
+      }
+      const prog = m.age / m.maxAge;
+      const alpha = Math.sin(prog * Math.PI) * 0.88;
+      const spd = Math.hypot(m.vx, m.vy) || 1;
+      const tx = m.x - (m.vx / spd) * m.tailLen;
+      const ty = m.y - (m.vy / spd) * m.tailLen;
+
+      skyCtx.save();
+      const grad = skyCtx.createLinearGradient(tx, ty, m.x, m.y);
+      grad.addColorStop(0, "rgba(255, 244, 224, 0)");
+      grad.addColorStop(0.65, "rgba(255, 236, 220, " + (alpha * 0.35).toFixed(3) + ")");
+      grad.addColorStop(1, "rgba(255, 252, 246, " + alpha.toFixed(3) + ")");
+
+      skyCtx.strokeStyle = grad;
+      skyCtx.lineWidth = 1.6;
+      skyCtx.lineCap = "round";
+      skyCtx.beginPath();
+      skyCtx.moveTo(tx, ty);
+      skyCtx.lineTo(m.x, m.y);
+      skyCtx.stroke();
+
+      // 流星头部微光星核
+      skyCtx.fillStyle = "rgba(255, 253, 248, " + alpha.toFixed(3) + ")";
+      skyCtx.shadowColor = "#ffe8c8";
+      skyCtx.shadowBlur = 8;
+      skyCtx.beginPath();
+      skyCtx.arc(m.x, m.y, 1.7, 0, Math.PI * 2);
+      skyCtx.fill();
       skyCtx.restore();
     }
   }
@@ -172,17 +274,63 @@
     spawnBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 36);
   });
 
+  // 流光彗星螺旋画树开场状态机
+  const introState = {
+    active: false,
+    startMs: 0,
+    durationMs: 3300,
+    prog: 1.25,           // 0..1 螺旋爬升画树，>=1.2 代表画树已完成
+    starLit: true,
+    ornamentAlpha: 1.0,
+    cometTrail3D: []
+  };
+
+  function finishIntroImmediately() {
+    introState.active = false;
+    introState.prog = 1.25;
+    introState.starLit = true;
+    introState.ornamentAlpha = 1.0;
+    introState.cometTrail3D = [];
+    elUniverseStage.classList.remove("is-intro-playing");
+  }
+
+  function startSpiralTreeIntro() {
+    currentMode = "tree";
+    lastSculptedMode = "tree";
+    yaw = 0.0;
+    velYaw = 0.0;
+    pitch = 0.22;
+    velPitch = 0.0;
+    smoothCenterX = (viewW >= 900) ? viewW * 0.705 : viewW * 0.50;
+    smoothCenterY = (viewW >= 900) ? viewH * 0.545 : viewH * 0.562;
+
+    applyTargetsForMode("tree", true);
+
+    introState.active = true;
+    introState.startMs = performance.now();
+    introState.prog = 0.0;
+    introState.starLit = false;
+    introState.ornamentAlpha = 0.0;
+    introState.cometTrail3D = [];
+
+    treeStarItem.alpha = 0.0;
+    treeStarItem.targetAlpha = 0.0;
+    treeStarItem.scaleMult = 0.2;
+    treeStarItem.targetScaleMult = 0.2;
+
+    elUniverseStage.classList.add("is-intro-playing");
+
+    // 开场静谧黑夜第 0.65 秒划过一颗流星，复刻参考视频意境！
+    setTimeout(spawnMeteor, 650);
+  }
+
   function enterUniverse() {
     if (!envelopeOpened) return;
     elEnvelopeStage.classList.add("is-leaving");
     elUniverseStage.classList.remove("is-hidden");
     if (!universeStarted) {
       universeStarted = true;
-      currentMode = "galaxy";
-      applyTargetsForMode("galaxy", true);
-      setTimeout(function () {
-        switchMode("tree");
-      }, 90);
+      startSpiralTreeIntro();
     }
   }
 
@@ -448,10 +596,60 @@
     ctx.fill();
   }
 
-  function updateAndDrawTrail() {
+  function updateAndDrawTrail(cosY, sinY, cosP, sinP, focal) {
     trailCtx.clearRect(0, 0, viewW, viewH);
 
-    // 绘制扩散能量光环 (Haaland 专属冲击波)
+    // 绘制开场螺旋画树流光彗星长尾与璀璨星芒头
+    if (introState.cometTrail3D.length > 1 && focal) {
+      const pts2D = [];
+      for (let k = 0; k < introState.cometTrail3D.length; k++) {
+        const pt = introState.cometTrail3D[k];
+        const rot = rotate3D(pt[0], pt[1], pt[2], cosY, sinY, cosP, sinP);
+        const depth = camDist - rot[2];
+        if (depth > 0.4) {
+          const sc = focal / depth;
+          pts2D.push([smoothCenterX + rot[0] * sc, smoothCenterY - rot[1] * sc]);
+        }
+      }
+      if (pts2D.length > 1) {
+        trailCtx.save();
+        trailCtx.lineCap = "round";
+        trailCtx.lineJoin = "round";
+        for (let k = 1; k < pts2D.length; k++) {
+          const u = k / (pts2D.length - 1);
+          const a = Math.pow(u, 1.65) * 0.92;
+          trailCtx.strokeStyle = u > 0.72
+            ? ("rgba(255, 248, 224, " + a.toFixed(3) + ")")
+            : ("rgba(255, 214, 152, " + (a * 0.82).toFixed(3) + ")");
+          trailCtx.shadowColor = u > 0.6 ? "#ffe7a8" : "#f7a8c8";
+          trailCtx.shadowBlur = 14 * u;
+          trailCtx.lineWidth = 1.0 + 4.8 * Math.pow(u, 1.5);
+          trailCtx.beginPath();
+          trailCtx.moveTo(pts2D[k - 1][0], pts2D[k - 1][1]);
+          trailCtx.lineTo(pts2D[k][0], pts2D[k][1]);
+          trailCtx.stroke();
+        }
+        // 彗星最前端十字金白星核（到达树顶绽放前持续闪耀）
+        if (!introState.starLit) {
+          const head = pts2D[pts2D.length - 1];
+          trailCtx.translate(head[0], head[1]);
+          trailCtx.fillStyle = "#fffdf6";
+          trailCtx.shadowColor = "#ffd984";
+          trailCtx.shadowBlur = 24;
+          const hr = 13.5;
+          trailCtx.beginPath();
+          trailCtx.moveTo(0, -hr);
+          trailCtx.quadraticCurveTo(0, 0, hr, 0);
+          trailCtx.quadraticCurveTo(0, 0, 0, hr);
+          trailCtx.quadraticCurveTo(0, 0, -hr, 0);
+          trailCtx.quadraticCurveTo(0, 0, 0, -hr);
+          trailCtx.fill();
+        }
+        trailCtx.restore();
+      }
+    }
+
+    // 绘制扩散能量光环 (Haaland 专属冲击波 / 树顶星绽放光环)
     for (let s = shockwaves.length - 1; s >= 0; s--) {
       const sw = shockwaves[s];
       sw.r += (sw.maxR - sw.r) * 0.11 + 4.5;
@@ -545,6 +743,7 @@
   const pSizes = new Float32Array(PARTICLE_COUNT);
   const pPhases = new Float32Array(PARTICLE_COUNT);
   const pBrightness = new Float32Array(PARTICLE_COUNT);
+  const pReveal = new Float32Array(PARTICLE_COUNT);
   const pIsFloor = new Uint8Array(PARTICLE_COUNT);
 
   // 高斯近似随机（让螺旋光带与同心星环拥有定稿图同款浓郁中心高亮 + 边缘柔焦散逸感！）
@@ -586,6 +785,7 @@
           pBrightness[i] = 1.05;
         }
         pSizes[i] = (Math.random() < 0.16) ? (12.0 + Math.random() * 11.0) : (5.2 + Math.random() * 4.8);
+        pReveal[i] = clamp(0.12 + u * 0.85 + (isMainStream ? 0.0 : 0.022), 0.12, 0.98);
 
       } else if (i < bodyEnd) {
         pIsFloor[i] = 0;
@@ -613,6 +813,7 @@
         const isBokeh = Math.random() < 0.11;
         pSizes[i] = isBokeh ? (15.0 + Math.random() * 14.0) : (4.4 + Math.random() * 4.5);
         pBrightness[i] = isBokeh ? 0.72 : 0.92;
+        pReveal[i] = clamp(0.14 + ((treePos[i3 + 1] + 1.58) / 3.06) * 0.83 + Math.random() * 0.02, 0.13, 0.98);
 
       } else {
         // 底部 4 道清晰同心土星光环（中心留出深邃黑瞳 r < 0.58，完全复刻预览图底盘！）
@@ -634,6 +835,7 @@
         }
         pSizes[i] = (Math.random() < 0.12) ? (10.5 + Math.random() * 8.0) : (4.0 + Math.random() * 3.8);
         pBrightness[i] = isOuterDust ? 0.62 : 0.95;
+        pReveal[i] = clamp(0.02 + ((baseR - 0.55) / 2.05) * 0.16 + Math.random() * 0.02, 0.02, 0.22);
       }
 
       // ---------- B. 🎂 三层星光生日蛋糕形态 (整体拔高居中 + 底盘同心光环与星愿树 100% 原位重合！) ----------
@@ -1018,6 +1220,7 @@
 
   function switchMode(mode) {
     if (mode !== "tree" && mode !== "cake" && mode !== "galaxy") return;
+    if (introState.active) finishIntroImmediately();
     currentMode = mode;
     if (mode === "tree" || mode === "cake") {
       lastSculptedMode = mode;
@@ -1056,10 +1259,6 @@
   let activePointers = new Map();
   let lastPinchDist = 0;
   let lastTapTime = 0;
-
-  function clamp(v, min, max) {
-    return Math.max(min, Math.min(max, v));
-  }
 
   function onPointerDown(e) {
     if (!elModal.classList.contains("is-hidden")) return;
@@ -1155,9 +1354,9 @@
   // ==================== 9. WebGL HDR 流光散景粒子着色器 ====================
   let gl = pCanvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: false });
   let glProgram = null;
-  let posBuffer, colBuffer, sizeBuffer, phaseBuffer, brightBuffer;
-  let aPosLoc, aColLoc, aSizeLoc, aPhaseLoc, aBrightLoc;
-  let uViewSizeLoc, uCenterLoc, uFocalLoc, uCamDistLoc, uTimeLoc, uDprLoc;
+  let posBuffer, colBuffer, sizeBuffer, phaseBuffer, brightBuffer, revealBuffer;
+  let aPosLoc, aColLoc, aSizeLoc, aPhaseLoc, aBrightLoc, aRevealLoc;
+  let uViewSizeLoc, uCenterLoc, uFocalLoc, uCamDistLoc, uTimeLoc, uDprLoc, uIntroProgLoc;
   let ctx2dFallback = null;
 
   function initWebGL() {
@@ -1172,6 +1371,7 @@
       attribute float aSize;
       attribute float aPhase;
       attribute float aBright;
+      attribute float aReveal;
 
       uniform vec2 uViewSize;
       uniform vec2 uCenter;
@@ -1179,12 +1379,26 @@
       uniform float uCamDist;
       uniform float uTime;
       uniform float uDpr;
+      uniform float uIntroProg;
 
       varying vec3 vCol;
       varying float vAlpha;
       varying float vIsBokeh;
 
       void main() {
+        float introMask = 1.0;
+        float ignite = 0.0;
+        if (uIntroProg < 1.15) {
+          introMask = smoothstep(aReveal, aReveal + 0.055, uIntroProg);
+          if (introMask <= 0.004) {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            gl_PointSize = 0.0;
+            return;
+          }
+          float dProg = uIntroProg - (aReveal + 0.018);
+          ignite = exp(-dProg * dProg * 520.0);
+        }
+
         float depth = uCamDist - aPos.z;
         if (depth < 0.35) {
           gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -1198,11 +1412,12 @@
 
         float twinkle = 0.72 + 0.28 * sin(uTime * 2.8 + aPhase);
         float perspScale = scale / 185.0;
-        gl_PointSize = clamp(aSize * perspScale * uDpr * (0.88 + 0.24 * twinkle), 2.2 * uDpr, 38.0 * uDpr);
+        float rawPt = aSize * perspScale * uDpr * (0.88 + 0.24 * twinkle) * (0.35 + 0.65 * introMask) * (1.0 + 0.40 * ignite);
+        gl_PointSize = clamp(rawPt, 1.8 * uDpr, 40.0 * uDpr);
 
-        vCol = aCol;
+        vCol = mix(aCol, vec3(1.0, 0.97, 0.86), ignite * 0.76);
         vIsBokeh = step(11.0, aSize);
-        vAlpha = twinkle * aBright * clamp(5.8 / depth, 0.28, 1.15);
+        vAlpha = twinkle * aBright * clamp(5.8 / depth, 0.28, 1.15) * introMask * (1.0 + 0.75 * ignite);
       }
     `;
 
@@ -1267,6 +1482,7 @@
     aSizeLoc = gl.getAttribLocation(glProgram, "aSize");
     aPhaseLoc = gl.getAttribLocation(glProgram, "aPhase");
     aBrightLoc = gl.getAttribLocation(glProgram, "aBright");
+    aRevealLoc = gl.getAttribLocation(glProgram, "aReveal");
 
     uViewSizeLoc = gl.getUniformLocation(glProgram, "uViewSize");
     uCenterLoc = gl.getUniformLocation(glProgram, "uCenter");
@@ -1274,6 +1490,7 @@
     uCamDistLoc = gl.getUniformLocation(glProgram, "uCamDist");
     uTimeLoc = gl.getUniformLocation(glProgram, "uTime");
     uDprLoc = gl.getUniformLocation(glProgram, "uDpr");
+    uIntroProgLoc = gl.getUniformLocation(glProgram, "uIntroProg");
 
     posBuffer = gl.createBuffer();
 
@@ -1292,6 +1509,10 @@
     brightBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, brightBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, pBrightness, gl.STATIC_DRAW);
+
+    revealBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, revealBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, pReveal, gl.STATIC_DRAW);
   }
 
   initWebGL();
@@ -1338,8 +1559,10 @@
     requestAnimationFrame(animate);
     const tSec = (now - startTime) * 0.001;
 
+    updateAndDrawSky(now);
+
     if (!isDragging) {
-      yaw += velYaw + 0.0022;
+      yaw += velYaw + (introState.active && !introState.starLit ? 0.0006 : 0.0022);
       pitch = clamp(pitch + velPitch, -0.18, 0.52);
       velYaw *= 0.93;
       velPitch *= 0.91;
@@ -1364,6 +1587,91 @@
     const sinY = Math.sin(yaw);
     const cosP = Math.cos(pitch);
     const sinP = Math.sin(pitch);
+
+    // 螺旋流光彗星画树开场状态更新
+    if (introState.active) {
+      const raw = clamp((now - introState.startMs) / introState.durationMs, 0.0, 1.22);
+      if (raw <= 1.0) {
+        const sm = raw * raw * (3.0 - 2.0 * raw);
+        introState.prog = sm * 1.02;
+      } else {
+        introState.prog = 1.02 + (raw - 1.0) * 0.6;
+      }
+
+      if (introState.prog <= 1.00) {
+        let cx, cy, cz;
+        if (introState.prog < 0.12) {
+          const preU = introState.prog / 0.12;
+          const preAng = -Math.PI + preU * Math.PI;
+          const preR = preU * 1.48;
+          cx = Math.cos(preAng) * preR;
+          cy = -1.62 + preU * 0.04;
+          cz = Math.sin(preAng) * preR;
+        } else {
+          const cu = clamp((introState.prog - 0.12) / 0.86, 0.0, 1.0);
+          cy = -1.58 + cu * 3.16;
+          const cr = (1.0 - Math.pow(cu, 0.90)) * 1.48 * (1.0 - cu * 0.02);
+          const cAng = -cu * Math.PI * 6.8;
+          cx = Math.cos(cAng) * cr;
+          cz = Math.sin(cAng) * cr;
+        }
+        introState.cometTrail3D.push([cx, cy, cz]);
+        if (introState.cometTrail3D.length > 30) {
+          introState.cometTrail3D.shift();
+        }
+
+        if (introState.prog > 0.05 && Math.random() < 0.78) {
+          const cRot = rotate3D(cx, cy, cz, cosY, sinY, cosP, sinP);
+          const cDepth = camDist - cRot[2];
+          if (cDepth > 0.45) {
+            const cSc = focal / cDepth;
+            spawnTrailPoint(
+              smoothCenterX + cRot[0] * cSc,
+              smoothCenterY - cRot[1] * cSc,
+              (Math.random() - 0.5) * 4,
+              1.4
+            );
+          }
+        }
+      } else if (introState.cometTrail3D.length > 0) {
+        introState.cometTrail3D.shift();
+        if (introState.cometTrail3D.length > 0) introState.cometTrail3D.shift();
+      }
+
+      if (introState.prog >= 0.98 && !introState.starLit) {
+        introState.starLit = true;
+        treeStarItem.alpha = 0.85;
+        treeStarItem.targetAlpha = 1.0;
+        treeStarItem.scaleMult = 1.45;
+        treeStarItem.targetScaleMult = 1.0;
+
+        const topRot = rotate3D(0, 1.58, 0, cosY, sinY, cosP, sinP);
+        const topDepth = camDist - topRot[2];
+        if (topDepth > 0.5) {
+          const topSx = smoothCenterX + topRot[0] * (focal / topDepth);
+          const topSy = smoothCenterY - topRot[1] * (focal / topDepth);
+          spawnBurst(topSx, topSy, 36);
+          shockwaves.push({
+            x: topSx,
+            y: topSy,
+            r: 8,
+            maxR: minDim * 0.18,
+            color: "#ffe6a3",
+            alpha: 0.76
+          });
+        }
+        MUSIC.playSparkleChime();
+        elUniverseStage.classList.remove("is-intro-playing");
+      }
+
+      if (introState.starLit) {
+        introState.ornamentAlpha = Math.min(1.0, introState.ornamentAlpha + 0.032);
+        if (introState.ornamentAlpha >= 1.0 && introState.cometTrail3D.length === 0 && introState.prog >= 1.06) {
+          introState.active = false;
+          introState.prog = 1.25;
+        }
+      }
+    }
 
     const floorSpin = tSec * 0.20;
     const cosF = Math.cos(floorSpin);
@@ -1410,6 +1718,7 @@
       gl.uniform1f(uCamDistLoc, camDist);
       gl.uniform1f(uTimeLoc, tSec);
       gl.uniform1f(uDprLoc, dpr);
+      gl.uniform1f(uIntroProgLoc, introState.prog);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, worldPos, gl.DYNAMIC_DRAW);
@@ -1432,12 +1741,19 @@
       gl.enableVertexAttribArray(aBrightLoc);
       gl.vertexAttribPointer(aBrightLoc, 1, gl.FLOAT, false, 0, 0);
 
+      if (aRevealLoc >= 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, revealBuffer);
+        gl.enableVertexAttribArray(aRevealLoc);
+        gl.vertexAttribPointer(aRevealLoc, 1, gl.FLOAT, false, 0, 0);
+      }
+
       gl.drawArrays(gl.POINTS, 0, PARTICLE_COUNT);
     } else if (ctx2dFallback) {
       ctx2dFallback.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx2dFallback.clearRect(0, 0, viewW, viewH);
       ctx2dFallback.globalCompositeOperation = "lighter";
       for (let i = 0; i < PARTICLE_COUNT; i += 3) {
+        if (introState.prog < pReveal[i]) continue;
         const i3 = i * 3;
         const depth = camDist - worldPos[i3 + 2];
         if (depth < 0.4) continue;
@@ -1514,21 +1830,23 @@
           (sy - hPx * 0.94).toFixed(1) + "px,0) scale(" +
           (persp * flicker).toFixed(3) + "," + (persp * b.growY * flicker).toFixed(3) + ")";
       } else {
-        // 拍立得与挂件保持 100% 实心不透明（杜绝交错透底重影），仅用明暗度表现前后 3D 纵深
+        // 拍立得与挂件保持 100% 实心不透明（杜绝交错透底重影），仅在开场树成型的最后 0.5 秒柔和绽放
+        const oa = introState.ornamentAlpha;
+        const popScale = oa < 0.999 ? (0.72 + 0.28 * oa) : 1.0;
         const bright = clamp(0.66 + (rot[2] + 1.6) * 0.14, 0.64, 1.02);
         b.el.style.width = wPx + "px";
         b.el.style.height = hPx + "px";
-        b.el.style.opacity = "1";
+        b.el.style.opacity = oa < 0.999 ? oa.toFixed(3) : "1";
         b.el.style.filter = b.kind === "polaroid" ? ("brightness(" + bright.toFixed(2) + ")") : "";
-        b.el.style.pointerEvents = "auto";
+        b.el.style.pointerEvents = oa > 0.65 ? "auto" : "none";
         b.el.style.zIndex = String(Math.round(1000 - depth * 100));
         b.el.style.transform =
           "translate3d(" + (sx - wPx * 0.5).toFixed(1) + "px," +
-          (sy - hPx * 0.5).toFixed(1) + "px,0) scale(" + persp.toFixed(3) + ")" + tilt;
+          (sy - hPx * 0.5).toFixed(1) + "px,0) scale(" + (persp * popScale).toFixed(3) + ")" + tilt;
       }
     }
 
-    updateAndDrawTrail();
+    updateAndDrawTrail(cosY, sinY, cosP, sinP, focal);
   }
 
   requestAnimationFrame(animate);

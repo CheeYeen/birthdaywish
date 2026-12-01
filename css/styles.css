@@ -445,6 +445,28 @@ html, body {
   pointer-events: none;
 }
 
+/* 流光螺旋画树出场期间：先留出纯粹静谧星空，画完树点亮顶星后再优雅浮现标题与控制栏 */
+.top-bar,
+.hero-copy,
+.gesture-hint,
+.mode-dock {
+  transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.universe-stage.is-intro-playing .top-bar,
+.universe-stage.is-intro-playing .hero-copy,
+.universe-stage.is-intro-playing .gesture-hint {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+
+.universe-stage.is-intro-playing .mode-dock {
+  opacity: 0;
+  transform: translateX(-50%) translateY(14px);
+  pointer-events: none;
+}
+
 .particle-canvas {
   position: absolute;
   inset: 0;
