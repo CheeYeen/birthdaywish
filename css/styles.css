@@ -162,6 +162,13 @@ html, body {
   transform: translateY(64px);
 }
 
+.envelope-wrapper.is-resetting,
+.envelope-wrapper.is-resetting .envelope-flap,
+.envelope-wrapper.is-resetting .wax-seal-btn,
+.envelope-wrapper.is-resetting .letter-card {
+  transition: none !important;
+}
+
 .envelope-aura {
   position: absolute;
   inset: -44px;
