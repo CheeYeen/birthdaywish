@@ -298,22 +298,117 @@
     return Math.floor(Math.random() * cardsData.length);
   }
 
-  // ==================== 4. 樱花粉星尘滑动拖尾层 ====================
+  // ==================== 4. 樱花粉星尘拖尾 + Haaland #9 / Olise #17 双专属进球庆典特效引擎 ====================
   const trailCanvas = document.getElementById("trail-canvas");
   const trailCtx = trailCanvas.getContext("2d");
+  const elGoalBanner = document.getElementById("goal-banner");
   const trailParticles = [];
+  const shockwaves = [];
+  let goalBannerTimer = null;
+
+  function showGoalBanner(text, cls) {
+    if (!elGoalBanner) return;
+    elGoalBanner.textContent = text;
+    elGoalBanner.className = "goal-banner " + cls;
+    clearTimeout(goalBannerTimer);
+    goalBannerTimer = setTimeout(function () {
+      elGoalBanner.classList.add("is-hidden");
+    }, 2400);
+  }
+
+  // Haaland #9（曼城天蓝三连冲击波+帽子戏法足球星雨）vs Olise #17（拜仁红金丝带雨+五冠金星升空）
+  function triggerJerseyCelebration(player, originX, originY, cardTheme) {
+    const cx = originX || (viewW * 0.5);
+    const cy = originY || (viewH * 0.45);
+    MUSIC.playGoalCelebration(player);
+
+    if (player === "haaland") {
+      showGoalBanner("⚡ GOAL! · HAALAND #9 ⚽⚽⚽", "is-haaland");
+      // 三道曼城天蓝×冰白扩散能量冲击波 + 三连发帽子戏法足球与冰蓝星芒！
+      [0, 170, 340].forEach(function (delayMs, waveIdx) {
+        setTimeout(function () {
+          shockwaves.push({
+            x: cx,
+            y: cy,
+            r: 12,
+            maxR: Math.max(viewW, viewH) * (0.34 + waveIdx * 0.1),
+            color: waveIdx % 2 === 0 ? "#7cc0f7" : "#ffffff",
+            alpha: 0.95
+          });
+          const burstCols = ["#6cabdd", "#a8d8ff", "#ffffff", "#ffe494"];
+          for (let i = 0; i < 34; i++) {
+            const ang = (Math.PI * 2 * i) / 34 + Math.random() * 0.25;
+            const spd = 2.6 + Math.random() * 6.8;
+            trailParticles.push({
+              kind: i % 6 === 0 ? "ball" : (i % 2 === 0 ? "star" : "dot"),
+              x: cx,
+              y: cy,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 1.2,
+              gravity: 0.06,
+              size: i % 6 === 0 ? 10 : (2.6 + Math.random() * 3.4),
+              color: burstCols[i % burstCols.length],
+              alpha: 1,
+              decay: 0.013 + Math.random() * 0.009
+            });
+          }
+        }, delayMs);
+      });
+    } else {
+      showGoalBanner("⌚ WORLD CLASS · OLISE #17 ★★★★★", "is-olise");
+      // 拜仁经典五颗大金星优雅弧线升空
+      for (let s = 0; s < 5; s++) {
+        const sx = viewW * 0.5 + (s - 2) * Math.min(56, viewW * 0.11);
+        trailParticles.push({
+          kind: "gold5star",
+          x: sx,
+          y: cy + Math.abs(s - 2) * 14,
+          vx: (s - 2) * 0.35,
+          vy: -2.4 - (2 - Math.abs(s - 2)) * 0.35,
+          gravity: 0.015,
+          size: 14,
+          color: "#ffd970",
+          alpha: 1.0,
+          decay: 0.010
+        });
+      }
+      // 漫天优雅飘落的拜仁正红 + 香槟金 + 纯白立体翻滚庆典彩带雨
+      const ribCols = ["#dc052d", "#f5d487", "#ffffff", "#b80424", "#ffe7a8"];
+      for (let i = 0; i < 85; i++) {
+        trailParticles.push({
+          kind: "ribbon",
+          x: Math.random() * viewW,
+          y: -20 - Math.random() * viewH * 0.35,
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: 2.2 + Math.random() * 3.6,
+          gravity: 0.025,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.18,
+          size: 5.5 + Math.random() * 4.5,
+          color: ribCols[i % ribCols.length],
+          alpha: 1.0,
+          decay: 0.008 + Math.random() * 0.006
+        });
+      }
+    }
+
+    setTimeout(function () {
+      openCardModal(findCardIndexByTheme(cardTheme));
+    }, 520);
+  }
 
   function spawnTrailPoint(x, y, vx, vy) {
-    if (trailParticles.length > 150) return;
+    if (trailParticles.length > 220) return;
     const colors = ["#ffd9ec", "#f7a4c5", "#ffe49e", "#f2bae8", "#ffffff"];
     for (let i = 0; i < 2; i++) {
       trailParticles.push({
+        kind: Math.random() < 0.3 ? "star" : "dot",
         x: x + (Math.random() - 0.5) * 9,
         y: y + (Math.random() - 0.5) * 9,
         vx: (vx || 0) * 0.1 + (Math.random() - 0.5) * 1.0,
         vy: (vy || 0) * 0.1 + (Math.random() - 0.5) * 1.0 - 0.3,
+        gravity: 0.012,
         size: Math.random() * 3.0 + 1.4,
-        isStar: Math.random() < 0.3,
         color: colors[Math.floor(Math.random() * colors.length)],
         alpha: 0.92,
         decay: 0.022 + Math.random() * 0.015
@@ -327,12 +422,13 @@
       const ang = (Math.PI * 2 * i) / count + Math.random() * 0.3;
       const spd = 1.5 + Math.random() * 4.5;
       trailParticles.push({
+        kind: i % 2 === 0 ? "star" : "dot",
         x: x,
         y: y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
+        gravity: 0.015,
         size: Math.random() * 3.8 + 1.8,
-        isStar: i % 2 === 0,
         color: colors[i % colors.length],
         alpha: 1,
         decay: 0.018 + Math.random() * 0.012
@@ -340,15 +436,50 @@
     }
   }
 
+  function drawFiveStar(ctx, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 === 0 ? r : r * 0.45;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function updateAndDrawTrail() {
     trailCtx.clearRect(0, 0, viewW, viewH);
+
+    // 绘制扩散能量光环 (Haaland 专属冲击波)
+    for (let s = shockwaves.length - 1; s >= 0; s--) {
+      const sw = shockwaves[s];
+      sw.r += (sw.maxR - sw.r) * 0.11 + 4.5;
+      sw.alpha -= 0.026;
+      if (sw.alpha <= 0) {
+        shockwaves.splice(s, 1);
+        continue;
+      }
+      trailCtx.save();
+      trailCtx.globalAlpha = sw.alpha;
+      trailCtx.strokeStyle = sw.color;
+      trailCtx.shadowColor = sw.color;
+      trailCtx.shadowBlur = 18;
+      trailCtx.lineWidth = 3.2 * sw.alpha + 1;
+      trailCtx.beginPath();
+      trailCtx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      trailCtx.stroke();
+      trailCtx.restore();
+    }
+
     if (trailParticles.length === 0) return;
 
     for (let i = trailParticles.length - 1; i >= 0; i--) {
       const p = trailParticles[i];
       p.x += p.vx;
       p.y += p.vy;
-      p.vy += 0.012;
+      p.vy += (p.gravity !== undefined ? p.gravity : 0.012);
+      if (p.rot !== undefined) p.rot += p.vRot || 0;
       p.alpha -= p.decay;
       if (p.alpha <= 0) {
         trailParticles.splice(i, 1);
@@ -356,14 +487,14 @@
       }
 
       trailCtx.save();
-      trailCtx.globalAlpha = p.alpha;
+      trailCtx.globalAlpha = Math.min(1, p.alpha);
       trailCtx.fillStyle = p.color;
       trailCtx.shadowColor = p.color;
-      trailCtx.shadowBlur = 10;
+      trailCtx.shadowBlur = 9;
+      trailCtx.translate(p.x, p.y);
 
-      if (p.isStar) {
+      if (p.kind === "star") {
         const r = p.size * 1.9;
-        trailCtx.translate(p.x, p.y);
         trailCtx.beginPath();
         trailCtx.moveTo(0, -r);
         trailCtx.quadraticCurveTo(0, 0, r, 0);
@@ -371,9 +502,23 @@
         trailCtx.quadraticCurveTo(0, 0, -r, 0);
         trailCtx.quadraticCurveTo(0, 0, 0, -r);
         trailCtx.fill();
+      } else if (p.kind === "gold5star") {
+        trailCtx.shadowBlur = 16;
+        drawFiveStar(trailCtx, p.size);
+      } else if (p.kind === "ball") {
+        trailCtx.font = (p.size * 1.7) + "px sans-serif";
+        trailCtx.textAlign = "center";
+        trailCtx.textBaseline = "middle";
+        trailCtx.fillText("⚽", 0, 0);
+      } else if (p.kind === "ribbon") {
+        trailCtx.rotate(p.rot || 0);
+        trailCtx.shadowBlur = 4;
+        const w = p.size * 1.6;
+        const h = p.size * 0.65 * Math.cos((p.rot || 0) * 2);
+        trailCtx.fillRect(-w * 0.5, -h * 0.5, w, Math.max(2, Math.abs(h)));
       } else {
         trailCtx.beginPath();
-        trailCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        trailCtx.arc(0, 0, p.size, 0, Math.PI * 2);
         trailCtx.fill();
       }
       trailCtx.restore();
@@ -491,38 +636,35 @@
         pBrightness[i] = isOuterDust ? 0.62 : 0.95;
       }
 
-      // ---------- B. 🎂 三层星光生日蛋糕形态 (1:1 对齐手机端蛋糕定稿图) ----------
+      // ---------- B. 🎂 三层星光生日蛋糕形态 (整体拔高居中 + 底盘同心光环与星愿树 100% 原位重合！) ----------
       if (i < bodyEnd) {
         const cu = i / bodyEnd;
-        if (cu < 0.80) {
-          // 三层清晰闪耀圆柱蛋糕体 + 高密度亮边顶环
-          const nt = cu / 0.80;
+        if (cu < 0.82) {
+          // 拔高后的三层清晰闪耀圆柱蛋糕体（手机上半屏更饱满）
+          const nt = cu / 0.82;
           let minY, maxY, rad;
           if (nt < 0.45) {
-            minY = -1.52; maxY = -0.78; rad = 1.38; // 底层大蛋糕
+            minY = -1.56; maxY = -0.70; rad = 1.38; // 底层大蛋糕
           } else if (nt < 0.77) {
-            minY = -0.78; maxY = -0.10; rad = 0.98; // 中层香槟金蛋糕
+            minY = -0.70; maxY =  0.08; rad = 0.98; // 中层香槟金蛋糕
           } else {
-            minY = -0.10; maxY =  0.52; rad = 0.64; // 顶层许愿蛋糕
+            minY =  0.08; maxY =  0.76; rad = 0.64; // 顶层许愿蛋糕
           }
 
           const ang = Math.random() * Math.PI * 2;
           const rimRoll = Math.random();
           if (rimRoll < 0.34) {
-            // 每一层上沿与下沿的高亮珍珠奶油圈（勾勒出超清晰的三层立体蛋糕轮廓！）
             const onBottomRim = rimRoll < 0.08;
             const ry = onBottomRim ? minY : maxY;
             cakePos[i3] = Math.cos(ang) * (rad + gaussRand() * 0.02);
             cakePos[i3 + 1] = ry + gaussRand() * 0.018;
             cakePos[i3 + 2] = Math.sin(ang) * (rad + gaussRand() * 0.02);
           } else if (rimRoll < 0.50) {
-            // 每层水平顶面铺满星光糖霜
             const rr = rad * Math.sqrt(Math.random());
             cakePos[i3] = Math.cos(ang) * rr;
             cakePos[i3 + 1] = maxY + gaussRand() * 0.015;
             cakePos[i3 + 2] = Math.sin(ang) * rr;
           } else {
-            // 圆柱侧壁饱满星尘
             const rr = rad * (0.93 + Math.random() * 0.08);
             const py = minY + Math.random() * (maxY - minY);
             cakePos[i3] = Math.cos(ang) * rr;
@@ -530,25 +672,21 @@
             cakePos[i3 + 2] = Math.sin(ang) * rr;
           }
         } else {
-          // 斜向环绕三层蛋糕的樱花粉发光丝带轨道（完全复刻定稿图 3！）
+          // 斜向环绕三层蛋糕的樱花粉发光丝带轨道
           const ang = Math.random() * Math.PI * 2;
-          const orbitR = 1.98 + gaussRand() * 0.055;
+          const orbitR = 1.96 + gaussRand() * 0.055;
           const ox = Math.cos(ang) * orbitR;
           const oz = Math.sin(ang) * orbitR;
-          const tilt = 0.36;
+          const tilt = 0.28;
           cakePos[i3] = ox;
-          cakePos[i3 + 1] = -0.28 + ox * Math.sin(tilt) + gaussRand() * 0.025;
+          cakePos[i3 + 1] = -0.22 + ox * Math.sin(tilt) + gaussRand() * 0.025;
           cakePos[i3 + 2] = oz * Math.cos(tilt);
         }
       } else {
-        // 蛋糕底盘同心星河光环
-        const ringRadii = [1.48, 1.84, 2.22];
-        const band = i % 3;
-        const baseR = ringRadii[band] + gaussRand() * 0.09;
-        const ang = Math.random() * Math.PI * 2;
-        cakePos[i3] = Math.cos(ang) * baseR;
-        cakePos[i3 + 1] = -1.58 + gaussRand() * 0.022;
-        cakePos[i3 + 2] = Math.sin(ang) * baseR;
+        // 蛋糕底盘光环直接复用星愿树完全相同的坐标，切换时底盘光圈纹丝不动、严丝合缝！
+        cakePos[i3] = treePos[i3];
+        cakePos[i3 + 1] = treePos[i3 + 1];
+        cakePos[i3 + 2] = treePos[i3 + 2];
       }
 
       // ---------- C. ☄ 漫天星河散开形态 (复刻定稿图 4 螺旋星云) ----------
@@ -602,14 +740,14 @@
   };
   billboards.push(treeStarItem);
 
-  // 6.1B 独立 3D 生日蛋糕蜡烛组（中心红白斜纹星火主蜡烛 + 4 根环绕蛋糕二层的纤细发光蜡烛，切换蛋糕时缓缓向上生长点亮！）
+  // 6.1B 独立 3D 生日蛋糕蜡烛组（拉近贴紧蛋糕糖霜面：顶层 y=0.76，二层 y=0.08，烛底严丝合缝立在糖霜上！）
   const candleItems = [];
   const candleSpecs = [
-    { isMain: true,  w: 54, h: 102, cx: 0, cz: 0, activeY: 0.85, hiddenY: 0.38 },
-    { isMain: false, w: 26, h: 64,  cx:  0.80, cz:  0.00, activeY: 0.10, hiddenY: -0.24 },
-    { isMain: false, w: 26, h: 64,  cx: -0.80, cz:  0.00, activeY: 0.10, hiddenY: -0.24 },
-    { isMain: false, w: 26, h: 64,  cx:  0.00, cz:  0.80, activeY: 0.10, hiddenY: -0.24 },
-    { isMain: false, w: 26, h: 64,  cx:  0.00, cz: -0.80, activeY: 0.10, hiddenY: -0.24 }
+    { isMain: true,  w: 52, h: 98, cx: 0,     cz: 0,     activeY: 0.75, hiddenY: 0.32 },
+    { isMain: false, w: 25, h: 60, cx:  0.78, cz:  0.00, activeY: 0.07, hiddenY: -0.24 },
+    { isMain: false, w: 25, h: 60, cx: -0.78, cz:  0.00, activeY: 0.07, hiddenY: -0.24 },
+    { isMain: false, w: 25, h: 60, cx:  0.00, cz:  0.78, activeY: 0.07, hiddenY: -0.24 },
+    { isMain: false, w: 25, h: 60, cx:  0.00, cz: -0.78, activeY: 0.07, hiddenY: -0.24 }
   ];
 
   candleSpecs.forEach(function (cs) {
@@ -641,26 +779,23 @@
     billboards.push(cItem);
   });
 
-  // 6.2 精致比例的 3D 挂饰：6 只小巧可爱的毛绒星星人挂件 + 放大镜🔍 + 蝴蝶兰🌸 + 圆形金球⚽ + 5 只底层丝带礼盒🎁
+  // 6.2 精选高清 3D 挂饰：2 只正版毛绒琳娜贝儿 + 26/27 曼城9号与拜仁17号球衣 + 6 只毛绒星星人 + 5 只高清底层丝带礼盒
   const ornamentSpecs = [
+    { type: "linabell1", w: 48, h: 70, themeTarget: "linabell", title: "琳娜贝儿 · 经典紫兰花款" },
+    { type: "linabell2", w: 44, h: 70, themeTarget: "linabell", title: "琳娜贝儿 · 侦探斗篷款" },
+    { type: "jersey9",   w: 52, h: 66, themeTarget: "haaland",  celebrate: "haaland", title: "Man City #9 · Haaland" },
+    { type: "jersey17",  w: 52, h: 66, themeTarget: "olise",    celebrate: "olise",   title: "FC Bayern #17 · Olise" },
     { type: "charm1",    w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 斑点小狗款" },
     { type: "charm2",    w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 蓝莓小相机款" },
     { type: "charm3",    w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 卷发星星毯款" },
     { type: "charm4",    w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 小黄鸭欢呼款" },
     { type: "charm5",    w: 45, h: 55, themeTarget: "twinkle",  title: "星星人 · 太阳花情书款" },
     { type: "charm6",    w: 43, h: 55, themeTarget: "twinkle",  title: "星星人 · 红草莓甜心款" },
-    { type: "magnifier", w: 42, h: 50, themeTarget: "linabell", title: "琳娜贝儿侦探放大镜" },
-    { type: "magnifier", w: 40, h: 48, themeTarget: "linabell", title: "琳娜贝儿侦探放大镜" },
-    { type: "soccer",    w: 40, h: 40, themeTarget: "haaland",  title: "Haaland #9 金球彩蛋" },
-    { type: "soccer",    w: 40, h: 40, themeTarget: "olise",    title: "Olise #17 金球彩蛋" },
-    { type: "orchid",    w: 38, h: 35, themeTarget: "linabell", title: "粉紫小蝴蝶兰" },
-    { type: "orchid",    w: 36, h: 33, themeTarget: "linabell", title: "粉紫小蝴蝶兰" },
-    { type: "orchid",    w: 38, h: 35, themeTarget: "linabell", title: "粉紫小蝴蝶兰" },
-    { type: "gift",      w: 46, h: 44, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 0 },
-    { type: "gift",      w: 44, h: 42, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 1 },
-    { type: "gift",      w: 46, h: 44, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 2 },
-    { type: "gift",      w: 44, h: 42, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 3 },
-    { type: "gift",      w: 46, h: 44, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 4 }
+    { type: "gift",      w: 50, h: 52, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 0 },
+    { type: "gift",      w: 48, h: 50, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 1 },
+    { type: "gift",      w: 50, h: 52, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 2 },
+    { type: "gift",      w: 48, h: 50, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 3 },
+    { type: "gift",      w: 50, h: 52, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 4 }
   ];
 
   const hangingCount = ornamentSpecs.filter(function (s) { return s.type !== "gift"; }).length;
@@ -677,34 +812,31 @@
 
     let tx, ty, tz, cx, cy, cz;
     if (spec.type === "gift") {
-      // 所有丝带礼盒在「星愿树」和「生日蛋糕」模式下都稳稳摆放在最底层星光圆盘边缘！
+      // 树与蛋糕底盘同心对齐，礼盒稳稳围在底盘星环上
       const gAng = (spec.giftIdx / 5) * Math.PI * 2 + 0.35;
-      const tr = 1.50 + (spec.giftIdx % 2) * 0.14;
-      tx = Math.cos(gAng) * tr;
-      ty = -1.52;
-      tz = Math.sin(gAng) * tr;
+      const rFloor = 1.52 + (spec.giftIdx % 2) * 0.14;
+      tx = Math.cos(gAng) * rFloor;
+      ty = -1.50;
+      tz = Math.sin(gAng) * rFloor;
 
-      const cr = 1.50 + (spec.giftIdx % 2) * 0.12;
-      cx = Math.cos(gAng) * cr;
-      cy = -1.44;
-      cz = Math.sin(gAng) * cr;
+      cx = tx;
+      cy = -1.48;
+      cz = tz;
     } else {
       const frac = (idx + 0.5) / hangingCount;
-      // 限制树挂最高点 <= 0.92，避开树顶星
-      ty = -1.22 + frac * 2.12;
+      ty = -1.20 + frac * 2.10;
       const norm = (ty + 1.58) / 3.06;
-      const tr = (1.0 - Math.pow(Math.max(0, norm), 0.90)) * 1.46 + 0.14;
+      const tr = (1.0 - Math.pow(Math.max(0, norm), 0.90)) * 1.46 + 0.15;
       const tang = idx * 2.39996 + 1.18;
       tx = Math.cos(tang) * tr;
       tz = Math.sin(tang) * tr;
 
-      // 蛋糕模式挂件严格分布在中下两层 (-1.26 ~ -0.52)，俯视投影绝不碰到顶层蜡烛！
       const cAng = (idx / hangingCount) * Math.PI * 2 + 0.45;
       const onLowerRing = (idx % 2 === 0);
       const cR = onLowerRing ? 1.88 : 1.12;
       cx = Math.cos(cAng) * cR;
       cz = Math.sin(cAng) * cR;
-      cy = onLowerRing ? (-0.92 + cx * 0.08) : -0.54;
+      cy = onLowerRing ? (-0.78 + cx * 0.08) : -0.34;
     }
 
     const gAngAll = idx * 1.95;
@@ -715,16 +847,23 @@
       el: el,
       wPx: spec.w,
       hPx: spec.h,
-      tiltDeg: spec.type === "gift" ? (((spec.giftIdx % 3) - 1) * 3) : (((idx % 5) - 2) * 4),
+      tiltDeg: spec.type === "gift" ? (((spec.giftIdx % 3) - 1) * 3) : (((idx % 5) - 2) * 3),
       cur: [Math.cos(gAngAll) * gR, (idx % 5 - 2) * 0.52, Math.sin(gAngAll) * gR],
       tgt: [tx, ty, tz],
       tree: [tx, ty, tz],
       cake: [cx, cy, cz],
       galaxy: [Math.cos(gAngAll) * gR, ((idx % 5) - 2) * 0.58, Math.sin(gAngAll) * gR],
       onClick: function () {
-        if (spec.themeTarget === "random") {
+        const rect = el.getBoundingClientRect();
+        const ox = rect.left + rect.width * 0.5;
+        const oy = rect.top + rect.height * 0.5;
+        if (spec.celebrate) {
+          triggerJerseyCelebration(spec.celebrate, ox, oy, spec.themeTarget);
+        } else if (spec.themeTarget === "random") {
+          spawnBurst(ox, oy, 22);
           openCardModal(Math.floor(Math.random() * cardsData.length));
         } else {
+          spawnBurst(ox, oy, 20);
           openCardModal(findCardIndexByTheme(spec.themeTarget));
         }
       }
@@ -1208,14 +1347,12 @@
 
     camDist += (targetCamDist - camDist) * 0.085;
 
-    // 精准对齐预览图的右置黄金分割点 (70.5% 宽度) 与手机竖屏居中点 (50% 宽度)
+    // 锁死树与蛋糕完全统一的垂直镜头高度，保证底盘同心光圈切换时 100% 严丝合缝！
     const isDesktop = viewW >= 900;
     const desiredCenterX = isDesktop
       ? (currentMode === "galaxy" ? viewW * 0.54 : viewW * 0.705)
       : viewW * 0.50;
-    const desiredCenterY = isDesktop
-      ? (currentMode === "cake" ? viewH * 0.57 : viewH * 0.545)
-      : (currentMode === "cake" ? viewH * 0.59 : viewH * 0.565);
+    const desiredCenterY = isDesktop ? viewH * 0.545 : viewH * 0.562;
 
     smoothCenterX += (desiredCenterX - smoothCenterX) * 0.08;
     smoothCenterY += (desiredCenterY - smoothCenterY) * 0.08;
@@ -1374,7 +1511,7 @@
         b.el.style.zIndex = String(Math.round(1000 - depth * 100));
         b.el.style.transform =
           "translate3d(" + (sx - wPx * 0.5).toFixed(1) + "px," +
-          (sy - hPx * 0.85).toFixed(1) + "px,0) scale(" +
+          (sy - hPx * 0.94).toFixed(1) + "px,0) scale(" +
           (persp * flicker).toFixed(3) + "," + (persp * b.growY * flicker).toFixed(3) + ")";
       } else {
         // 拍立得与挂件保持 100% 实心不透明（杜绝交错透底重影），仅用明暗度表现前后 3D 纵深

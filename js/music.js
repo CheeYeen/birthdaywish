@@ -204,6 +204,31 @@ window.MusicBox = (function () {
     });
   }
 
+  // Haaland #9 vs Olise #17 两套截然不同的专属庆祝音效
+  function playGoalCelebration(player) {
+    const c = ensureContext();
+    if (!c) return;
+    const now = c.currentTime + 0.01;
+    if (player === "haaland") {
+      // Haaland #9：三连发高燃大三和弦冲击号角音（象征帽子戏法！）
+      const chords = [
+        [523.25, 659.25, 783.99, 1046.50],
+        [587.33, 739.99, 880.00, 1174.66],
+        [783.99, 987.77, 1174.66, 1567.98, 2093.00]
+      ];
+      chords.forEach(function (ch, step) {
+        ch.forEach(function (f, idx) {
+          pluckMusicBoxPin(f, now + step * 0.14 + idx * 0.018, 0.46);
+        });
+      });
+    } else {
+      // Olise #17：优雅冷酷的大七和弦五冠流光泛音（呼应淡定大师风范）
+      [698.46, 880.00, 1046.50, 1318.51, 1567.98, 2093.00].forEach(function (f, i) {
+        pluckMusicBoxPin(f, now + i * 0.075, 0.42);
+      });
+    }
+  }
+
   function start() {
     const customMp3 = window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.customMp3Path;
     if (customMp3 && customMp3.trim() !== "") {
@@ -250,6 +275,7 @@ window.MusicBox = (function () {
     stop: stop,
     toggle: toggle,
     playSparkleChime: playSparkleChime,
+    playGoalCelebration: playGoalCelebration,
     get isPlaying() { return isPlaying; }
   };
 })();

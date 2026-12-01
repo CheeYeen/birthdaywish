@@ -152,12 +152,13 @@ window.UniverseArt = (function () {
       charm4: "assets/twinkle-charm-4.png",
       charm5: "assets/twinkle-charm-5.png",
       charm6: "assets/twinkle-charm-6.png",
-      magnifier: "assets/orn-magnifier.png",
-      orchid: "assets/orn-orchid.png",
-      gift: "assets/orn-gift.png",
-      soccer: "assets/orn-soccer.png"
+      linabell1: "assets/linabell-1.png",
+      linabell2: "assets/linabell-2.png",
+      jersey9: "assets/jersey-city-9.png",
+      jersey17: "assets/jersey-bayern-17.png",
+      gift: "assets/orn-gift.png"
     };
-    return map[kind] || "assets/orn-orchid.png";
+    return map[kind] || "assets/orn-gift.png";
   }
 
   // 生成具有预览图那种「暖调夕阳逆光柔焦胶片感 / 梦幻星云粉云感」的高颜值默认相纸图

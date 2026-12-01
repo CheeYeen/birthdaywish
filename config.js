@@ -48,8 +48,8 @@ window.BIRTHDAY_CONFIG = {
     musicOn: "♫ 音乐开启",
     musicOff: "♫ 音乐暂停",
     reopenLetter: "✉ 重看信件",
-    gestureHintDesktop: "✦ 拖拽旋转 · 滚轮/双击切换星河 · 点击拍立得翻面",
-    gestureHintMobile: "✦ 单指滑动旋转 · 双指张开化作星河 · 轻触卡片翻面"
+    gestureHintDesktop: "✦ 拖拽旋转 · 滚轮/双击穿梭星河 · 轻触树间信物与相纸皆有惊喜",
+    gestureHintMobile: "✦ 滑动旋转 · 双指缩放星河 · 轻触树间信物与相纸皆有惊喜"
   },
 
   // ======================== 4. 背景音乐设置 ========================

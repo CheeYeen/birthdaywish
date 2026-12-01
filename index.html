@@ -130,16 +130,19 @@
     </div>
   </section>
 
+  <!-- 顶层全局星尘拖尾与进球庆典特效画布（高于弹窗层且不挡点击，礼花可全屏绽放） -->
+  <canvas id="trail-canvas" class="trail-canvas" aria-hidden="true"></canvas>
+
+  <!-- 球衣点击专属庆祝横幅 -->
+  <div id="goal-banner" class="goal-banner is-hidden" aria-live="polite"></div>
+
   <!-- ==================== 主场景：3D 万颗流光粒子星愿树 / 三层蛋糕 / 漫天星河 ==================== -->
   <main id="universe-stage" class="universe-stage is-hidden">
     <!-- 底层 WebGL 高密度流光粒子画布 -->
     <canvas id="particle-canvas" class="particle-canvas"></canvas>
 
-    <!-- 同步 3D 透视深度排序层：正版造型 3D 星星人顶饰、3D 玫瑰金放大镜/兰花/礼盒/金球、拍立得 -->
+    <!-- 同步 3D 透视深度排序层：正版造型 3D 星星人、琳娜贝儿、26/27 球衣、高清礼盒、拍立得 -->
     <div id="billboard-layer" class="billboard-layer"></div>
-
-    <!-- 顶层指尖/鼠标樱花粉星尘拖尾画布 -->
-    <canvas id="trail-canvas" class="trail-canvas" aria-hidden="true"></canvas>
 
     <!-- 顶部栏 -->
     <header class="top-bar">
