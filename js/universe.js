@@ -157,23 +157,173 @@
     });
   }
 
+  // ---------- 琳娜贝儿造型烟花：把轮廓点转为粒子初速度，空气阻力下会定格成图案 ----------
+  function samplePolyline(pts, n) {
+    const segLens = [];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      segLens.push(L);
+      total += L;
+    }
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      let d = (k / n) * total;
+      let s = 0;
+      while (s < segLens.length - 1 && d > segLens[s]) {
+        d -= segLens[s];
+        s++;
+      }
+      const t = segLens[s] > 0 ? d / segLens[s] : 0;
+      out.push([
+        pts[s][0] + (pts[s + 1][0] - pts[s][0]) * t,
+        pts[s][1] + (pts[s + 1][1] - pts[s][1]) * t
+      ]);
+    }
+    return out;
+  }
+
+  function pushShapeSparks(x, y, pts, vScale, colFn, opts) {
+    const o = opts || {};
+    for (let i = 0; i < pts.length; i++) {
+      const jitter = 0.97 + Math.random() * 0.06;
+      fwSparks.push({
+        x: x, y: y,
+        vx: pts[i][0] * vScale * jitter,
+        vy: pts[i][1] * vScale * jitter,
+        drag: 0.958,
+        gravity: o.gravity !== undefined ? o.gravity : 0.010,
+        hist: [[x, y]],
+        maxHist: o.maxHist || 4,
+        col: colFn(i),
+        width: o.width || 1.9,
+        strobe: o.strobe !== undefined ? o.strobe : (i % 2 === 0),
+        age: 0,
+        maxAge: (o.maxAge || 96) + Math.floor(Math.random() * 14)
+      });
+    }
+  }
+
+  function ringPoints(cx, cy, rx, ry, n) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n;
+      out.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
+    }
+    return out;
+  }
+
+  // 琳娜贝儿头像：圆脸 + 两只大尖耳 + 蓝眼睛 + 白色口鼻 + 左耳边的紫色兰花
+  function explodeLinaBellShell(x, y, big) {
+    const mobile = skyW < 768;
+    const unit = (mobile ? 62 : 92) * (big ? 1.18 : 1.0);
+    const vScale = unit * (1 - 0.958);
+    const dens = mobile ? 0.78 : 1.0;
+
+    // 头部外轮廓（单位坐标，y 向下）
+    const outline = [];
+    for (let i = 0; i <= 14; i++) {
+      const a = Math.PI - (i / 14) * Math.PI; // 左脸颊 → 下巴 → 右脸颊
+      outline.push([Math.cos(a) * 1.0, 0.1 + Math.sin(a) * 0.92]);
+    }
+    outline.push(
+      [0.96, -0.32], [0.88, -0.58],      // 右侧头
+      [1.06, -1.52],                       // 右耳尖
+      [0.36, -0.76], [0.0, -0.82], [-0.36, -0.76], // 头顶
+      [-1.06, -1.52],                      // 左耳尖
+      [-0.88, -0.58], [-0.96, -0.32], [-1.0, 0.1]
+    );
+    const outlinePts = samplePolyline(outline, Math.round(78 * dens));
+    pushShapeSparks(x, y, outlinePts, vScale, function (i) {
+      return i % 4 === 0 ? "#fff0f6" : "#ff9cc4";
+    }, { width: 2.0, maxAge: 104 });
+
+    // 内耳（淡粉）
+    const innerEarR = samplePolyline([[0.78, -0.62], [0.93, -1.24], [0.46, -0.78]], Math.round(10 * dens));
+    const innerEarL = samplePolyline([[-0.78, -0.62], [-0.93, -1.24], [-0.46, -0.78]], Math.round(10 * dens));
+    pushShapeSparks(x, y, innerEarR.concat(innerEarL), vScale, function () {
+      return "#ffd2e4";
+    }, { width: 1.5, strobe: false, maxAge: 98 });
+
+    // 蓝眼睛
+    const eyes = ringPoints(-0.38, -0.06, 0.08, 0.1, 5).concat(ringPoints(0.38, -0.06, 0.08, 0.1, 5));
+    pushShapeSparks(x, y, eyes, vScale, function () {
+      return "#8fc4ff";
+    }, { width: 2.2, strobe: false, maxAge: 100 });
+
+    // 白色口鼻 + 粉色小鼻子
+    const muzzle = ringPoints(0, 0.42, 0.36, 0.24, Math.round(16 * dens));
+    pushShapeSparks(x, y, muzzle, vScale, function () {
+      return "#fffaf2";
+    }, { width: 1.6, maxAge: 98 });
+    pushShapeSparks(x, y, ringPoints(0, 0.28, 0.05, 0.04, 4), vScale, function () {
+      return "#ff7fae";
+    }, { width: 2.4, strobe: false, maxAge: 100 });
+
+    // 左耳旁的紫色兰花（5 瓣）
+    const orchid = [];
+    for (let p = 0; p < 5; p++) {
+      const pa = (Math.PI * 2 * p) / 5 - Math.PI / 2;
+      const pcx = -0.66 + Math.cos(pa) * 0.15;
+      const pcy = -0.74 + Math.sin(pa) * 0.15;
+      ringPoints(pcx, pcy, 0.09, 0.09, 4).forEach(function (pt) { orchid.push(pt); });
+    }
+    pushShapeSparks(x, y, orchid, vScale, function (i) {
+      return i % 3 === 0 ? "#f3dcff" : "#c99bff";
+    }, { width: 1.8, maxAge: 100 });
+    pushShapeSparks(x, y, [[-0.66, -0.74]], vScale, function () {
+      return "#ffe08c";
+    }, { width: 2.6, strobe: false, maxAge: 100 });
+  }
+
+  // 琳娜贝儿小狐狸爪印：大肉垫 + 4 个小趾垫
+  function explodePawShell(x, y) {
+    const mobile = skyW < 768;
+    const unit = mobile ? 44 : 62;
+    const vScale = unit * (1 - 0.958);
+    const dens = mobile ? 0.8 : 1.0;
+    const pts = ringPoints(0, 0.32, 0.62, 0.5, Math.round(26 * dens));
+    [[-0.78, -0.3], [-0.28, -0.72], [0.28, -0.72], [0.78, -0.3]].forEach(function (c) {
+      ringPoints(c[0], c[1], 0.22, 0.26, Math.round(9 * dens)).forEach(function (pt) { pts.push(pt); });
+    });
+    const tilt = (Math.random() - 0.5) * 0.5;
+    const cT = Math.cos(tilt);
+    const sT = Math.sin(tilt);
+    const rotated = pts.map(function (p) {
+      return [p[0] * cT - p[1] * sT, p[0] * sT + p[1] * cT];
+    });
+    pushShapeSparks(x, y, rotated, vScale, function (i) {
+      return i % 3 === 0 ? "#fff3f8" : "#ffa8cc";
+    }, { width: 1.9, maxAge: 90 });
+  }
+
   function explodeDisneyShell(x, y, shellType, soundVariant) {
     const mobileScale = skyW < 768 ? 0.76 : 1.0;
     MUSIC.playFireworkBloom(soundVariant);
 
-    const flashColor = shellType === "heart"
+    const isPinkShell = (shellType === "heart" || shellType === "linabell" || shellType === "linabellBig" || shellType === "paw");
+    const flashColor = isPinkShell
       ? "255, 168, 206"
       : (shellType === "ring" ? "232, 184, 255" : "255, 224, 158");
     fwFlashes.push({
       x: x,
       y: y,
-      r: (skyW < 768 ? 88 : 138),
+      r: (skyW < 768 ? 88 : 138) * (shellType === "linabellBig" ? 1.3 : 1.0),
       rgb: flashColor,
       alpha: 0.30
     });
 
+    if (shellType === "linabell" || shellType === "linabellBig") {
+      explodeLinaBellShell(x, y, shellType === "linabellBig");
+      return;
+    }
+    if (shellType === "paw") {
+      explodePawShell(x, y);
+      return;
+    }
+
     if (shellType === "heart") {
-      // 1) 迪士尼琳娜贝儿樱花粉金爱心礼花弹
+      // 1) 樱花粉金爱心礼花弹
       const n = Math.round(44 * mobileScale);
       const tilt = (Math.random() - 0.5) * 0.24;
       const cosT = Math.cos(tilt);
@@ -258,25 +408,24 @@
     }
   }
 
-  // 吹灭蜡烛触发：持续约 6.5 秒的迪士尼城堡三幕式浪漫烟花盛典！
+  // 吹灭蜡烛触发：约 6 秒的三幕烟花秀（琳娜贝儿头像在横幅消失后才绽放，避免被挡住）
   function launchDisneyFireworksShow() {
     clearScheduledFireworks();
     const cueSheet = [
-      // 第一幕：左右迎宾金柳 + 中央高空樱花粉爱心
+      // 第一幕：左右金柳 + 中央爱心
       [120,  0.34, 0.24, 0.25, "willow", 0],
       [420,  0.66, 0.76, 0.23, "ring",   1],
-      [780,  0.50, 0.50, 0.16, "heart",  2],
-      // 第二幕：双子对称礼花与粉紫星环
-      [1650, 0.30, 0.20, 0.29, "crown",  0],
-      [1920, 0.70, 0.80, 0.27, "willow", 1],
-      [2280, 0.46, 0.36, 0.19, "heart",  2],
-      [2520, 0.54, 0.64, 0.18, "ring",   0],
-      // 第三幕：经典迪士尼城堡背后五连扇形齐射弧线大压轴！
-      [3450, 0.46, 0.16, 0.29, "willow", 0],
-      [3560, 0.48, 0.33, 0.21, "crown",  1],
-      [3670, 0.50, 0.50, 0.14, "heart",  2],
-      [3780, 0.52, 0.67, 0.21, "crown",  1],
-      [3890, 0.54, 0.84, 0.29, "willow", 0]
+      [780,  0.50, 0.50, 0.17, "heart",  2],
+      // 第二幕：左右两只小狐狸爪印 + 中央琳娜贝儿头像
+      [1500, 0.30, 0.24, 0.30, "paw",      0],
+      [1800, 0.70, 0.76, 0.30, "paw",      1],
+      [2350, 0.50, 0.50, 0.22, "linabell", 2],
+      // 第三幕：五连扇形齐射，正中央是大号琳娜贝儿压轴
+      [3800, 0.46, 0.16, 0.31, "willow",      0],
+      [3910, 0.48, 0.33, 0.25, "crown",       1],
+      [4020, 0.50, 0.50, 0.21, "linabellBig", 2],
+      [4130, 0.52, 0.67, 0.25, "crown",       1],
+      [4240, 0.54, 0.84, 0.31, "willow",      0]
     ];
     cueSheet.forEach(function (c) {
       const tid = setTimeout(function () {
@@ -1724,12 +1873,13 @@
     holdDownAt: 0,
     autoGustUntil: 0,
     micStream: null,
+    micAudioCtx: null,
     micSource: null,
     micAnalyser: null,
     micFreqArr: null,
     micStartMs: 0,
     calibFrames: 0,
-    baseWind: 16.0,
+    baseWind: 20.0,
     micReady: false,
     dimFactor: 1.0,
     blownAtMs: 0
@@ -1748,6 +1898,10 @@
         wishState.micStream.getTracks().forEach(function (t) { t.stop(); });
       } catch (e) {}
       wishState.micStream = null;
+    }
+    if (wishState.micAudioCtx) {
+      try { wishState.micAudioCtx.close(); } catch (e) {}
+      wishState.micAudioCtx = null;
     }
   }
 
@@ -1797,39 +1951,36 @@
     }
     MUSIC.playSparkleChime();
 
-    // 零卡顿轻量麦克风连接：关闭系统重型语音处理切换 + 直接复用现有 AudioContext，丝滑不顿帧！
+    // 恢复第一版的流畅接法：系统语音处理全关 + 独立的分析用 AudioContext（iOS 上与八音盒共用会收不到声音）
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false
-        }
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
       }).then(function (stream) {
         if (wishState.phase !== "wishing" || currentMode !== "cake") {
           stream.getTracks().forEach(function (t) { t.stop(); });
           return;
         }
-        const mCtx = MUSIC.getAudioContext ? MUSIC.getAudioContext() : null;
-        if (!mCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
           stream.getTracks().forEach(function (t) { t.stop(); });
           return;
         }
+        const mCtx = new AudioCtx();
+        if (mCtx.state === "suspended") mCtx.resume();
         const src = mCtx.createMediaStreamSource(stream);
         const analyser = mCtx.createAnalyser();
         analyser.fftSize = 512;
-        analyser.minDecibels = -90;
-        analyser.maxDecibels = -20;
-        analyser.smoothingTimeConstant = 0.40;
+        analyser.smoothingTimeConstant = 0.42;
         src.connect(analyser);
 
         wishState.micStream = stream;
+        wishState.micAudioCtx = mCtx;
         wishState.micSource = src;
         wishState.micAnalyser = analyser;
         wishState.micFreqArr = new Uint8Array(analyser.frequencyBinCount);
         wishState.micStartMs = performance.now();
         wishState.calibFrames = 0;
-        wishState.baseWind = 16.0;
+        wishState.baseWind = 20.0;
         wishState.micReady = true;
 
         if (elWishLabel && wishState.phase === "wishing") {
@@ -2498,42 +2649,48 @@
       worldPos[i3 + 2] = rz;
     }
 
-    // 生日蛋糕许愿吹蜡烛：轻量级低频风压采样 + 自适应基准 + 稳重呼气门槛（不误触、不卡顿）
+    // 生日蛋糕许愿吹蜡烛：低频风噪检测 + 自适应底噪 + 必须持续吹约 0.6 秒
     if (wishState.phase === "wishing" && wishState.candlesLit && currentMode === "cake") {
       let micWind = 0.0;
+      let micPreview = 0.0;
       if (wishState.micReady && wishState.micAnalyser && wishState.micFreqArr) {
         const fArr = wishState.micFreqArr;
         wishState.micAnalyser.getByteFrequencyData(fArr);
 
-        // 低频纯气流风压段 (bins 1..6, ~90-560Hz) vs 人声说话元音段 (bins 8..24, ~750-2250Hz)
-        let windSum = 0;
-        for (let b = 1; b <= 6; b++) windSum += fArr[b];
-        const windAvg = windSum / 6;
+        // 对着麦克风吹气会产生很强的低频风噪 (bins 1..6 ≈ 90–560Hz)；
+        // 说话声和八音盒音乐主要集中在中频 (bins 14..40 ≈ 1.3–3.7kHz)
+        let lowSum = 0;
+        for (let b = 1; b <= 6; b++) lowSum += fArr[b];
+        const lowAvg = lowSum / 6;
 
-        let speechSum = 0;
-        for (let b = 8; b <= 24; b++) speechSum += fArr[b];
-        const speechAvg = speechSum / 17;
+        let midSum = 0;
+        for (let b = 14; b <= 40; b++) midSum += fArr[b];
+        const midAvg = midSum / 27;
 
         const elapsedMic = now - wishState.micStartMs;
-        if (elapsedMic < 260) {
-          // 前 0.26 秒读取当前环境底噪基准
-          const sample = Math.min(windAvg, 85);
+        if (elapsedMic < 300) {
+          // 前 0.3 秒测量环境底噪（上限 90，避免一开始就吹气把门槛抬太高）
+          const sample = Math.min(lowAvg, 90);
           wishState.baseWind = (wishState.calibFrames === 0)
             ? sample
-            : (wishState.baseWind * 0.75 + sample * 0.25);
+            : (wishState.baseWind * 0.7 + sample * 0.3);
           wishState.calibFrames++;
         } else {
-          // 门槛设定适中偏稳：既不会呼吸/轻微响动就误触，认真对着手机吹气约 0.8~1 秒即可顺畅吹灭
-          const threshold = Math.max(54, wishState.baseWind + 30);
-          const isRealBlow = (windAvg >= speechAvg * 1.32) || (windAvg > 135);
+          const threshold = Math.max(58, wishState.baseWind + 24);
+          const windDominant = (lowAvg >= midAvg + 12) || (lowAvg > 185);
 
-          if (windAvg >= threshold && isRealBlow) {
-            micWind = clamp((windAvg - threshold + 12) / 68, 0.22, 1.0);
+          if (lowAvg >= threshold && windDominant) {
+            micWind = clamp((lowAvg - threshold + 15) / 70, 0.22, 1.0);
           } else {
-            if (windAvg < wishState.baseWind) {
-              wishState.baseWind = wishState.baseWind * 0.90 + windAvg * 0.10;
-            } else if (!isRealBlow) {
-              wishState.baseWind = Math.min(92, wishState.baseWind * 0.988 + windAvg * 0.012);
+            // 有点风但还不够：火苗轻轻晃，让她知道麦克风在听
+            if (lowAvg > wishState.baseWind + 10) {
+              micPreview = clamp((lowAvg - wishState.baseWind - 10) / 40, 0, 0.45);
+            }
+            // 底噪追踪：变安静时较快下调，持续嘈杂时缓慢抬高
+            if (lowAvg < wishState.baseWind) {
+              wishState.baseWind = wishState.baseWind * 0.92 + lowAvg * 0.08;
+            } else if (!windDominant) {
+              wishState.baseWind = Math.min(110, wishState.baseWind * 0.99 + lowAvg * 0.01);
             }
           }
         }
@@ -2543,12 +2700,12 @@
       const gustWind = (now < wishState.autoGustUntil) ? 0.96 : 0.0;
       const activeWind = Math.max(micWind, holdWind, gustWind);
 
-      wishState.windForce += (activeWind - wishState.windForce) * 0.28;
+      wishState.windForce += (Math.max(activeWind, micPreview) - wishState.windForce) * 0.28;
 
       if (activeWind > 0.15) {
-        wishState.blowProgress = Math.min(1.0, wishState.blowProgress + (0.014 + activeWind * 0.019));
+        wishState.blowProgress = Math.min(1.0, wishState.blowProgress + (0.016 + activeWind * 0.022));
       } else {
-        wishState.blowProgress = Math.max(0.0, wishState.blowProgress - 0.026);
+        wishState.blowProgress = Math.max(0.0, wishState.blowProgress - 0.02);
       }
 
       if (elWishFill) {
