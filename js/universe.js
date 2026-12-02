@@ -257,10 +257,10 @@
     }
   }
 
-  // 琳娜贝儿小狐狸爪印：精致小巧粉金肉垫 + 4 个小趾垫
+  // 琳娜贝儿小狐狸爪印：精致清晰粉金肉垫 + 4 个小趾垫
   function explodePawShell(x, y) {
     const mobile = skyW < 768;
-    const unit = mobile ? 28 : 44;
+    const unit = mobile ? 34 : 50;
     const vScale = unit * (1 - 0.958);
     const dens = mobile ? 0.75 : 0.95;
     const pts = ringPoints(0, 0.32, 0.62, 0.5, Math.round(22 * dens));
@@ -409,20 +409,21 @@
     elUniverseStage.classList.add("is-fireworks-playing");
 
     const cueSheet = [
-      // 第一幕：左右香槟金柳 + 精致粉金小爪印迎宾
-      [120,  0.34, 0.22, 0.25, "willow", 0],
-      [340,  0.66, 0.78, 0.24, "ring",   1],
-      [700,  0.30, 0.24, 0.29, "paw",    0],
-      [880,  0.70, 0.76, 0.29, "paw",    1],
-      // 第二幕：左中空「经典兰花款」& 右中空「金色放大镜款」（完全保留前两发好评效果！）
-      [1850, 0.36, 0.28, 0.20, "pose_classic",   2],
-      [2950, 0.64, 0.72, 0.20, "pose_magnifier", 1],
-      // 第三幕（压轴）：远端左右两侧金柳拱卫留出中央纯净黑空 + 正中绽放高清晰度「全身礼帽百褶裙张开双手欢呼款」！
-      [4250, 0.32, 0.14, 0.27, "willow",    0],
-      [4350, 0.68, 0.86, 0.27, "willow",    0],
-      [4520, 0.50, 0.50, 0.175, "pose_arms", 2],
-      [5150, 0.26, 0.18, 0.33, "paw",       1],
-      [5250, 0.74, 0.82, 0.33, "paw",       1]
+      // 序幕（Wish Granted 显示期间）：仅绽放柔和香槟金柳衬托文字，不放造型烟花防遮挡
+      [120,  0.34, 0.20, 0.25, "willow", 0],
+      [340,  0.66, 0.80, 0.24, "ring",   1],
+      // 第一幕（等 Wish Granted 横幅淡出后再升空绽放！）：左右两朵清晰无遮挡的小狐狸爪印 🐾
+      [1620, 0.32, 0.26, 0.22, "paw",    0],
+      [1820, 0.68, 0.74, 0.22, "paw",    1],
+      // 第二幕：左中空「经典兰花款」& 右中空「金色放大镜款」
+      [2700, 0.36, 0.28, 0.20, "pose_classic",   2],
+      [3800, 0.64, 0.72, 0.20, "pose_magnifier", 1],
+      // 第三幕（压轴）：远端左右金柳拱卫 + 正中央高清晰度「全身礼帽百褶裙张开双手欢呼款」！
+      [5000, 0.32, 0.14, 0.27, "willow",    0],
+      [5100, 0.68, 0.86, 0.27, "willow",    0],
+      [5250, 0.50, 0.50, 0.175, "pose_arms", 2],
+      [5900, 0.26, 0.18, 0.31, "paw",       1],
+      [6000, 0.74, 0.82, 0.31, "paw",       1]
     ];
     cueSheet.forEach(function (c) {
       const tid = setTimeout(function () {
@@ -433,7 +434,7 @@
 
     const restoreTid = setTimeout(function () {
       elUniverseStage.classList.remove("is-fireworks-playing");
-    }, 8400);
+    }, 9200);
     fireworkTimers.push(restoreTid);
   }
 
@@ -1106,14 +1107,14 @@
     }
   }
 
-  function showGoalBanner(text, cls) {
+  function showGoalBanner(text, cls, durationMs) {
     if (!elGoalBanner) return;
     elGoalBanner.textContent = text;
     elGoalBanner.className = "goal-banner " + cls;
     clearTimeout(goalBannerTimer);
     goalBannerTimer = setTimeout(function () {
       elGoalBanner.classList.add("is-hidden");
-    }, 2400);
+    }, durationMs || 2400);
   }
 
   // Haaland #9（曼城天蓝三连冲击波+帽子戏法足球星雨）vs Olise #17（拜仁红金丝带雨+五冠金星升空）
@@ -2129,7 +2130,8 @@
       MUSIC.playWishGranted();
       showGoalBanner(
         ui.wishGrantedBanner || "✨ Wish Granted · 愿你岁岁皆如愿 ✨",
-        "is-wish"
+        "is-wish",
+        1600
       );
       launchDisneyFireworksShow();
       [200, 950, 2100].forEach(function (delayMs) {
