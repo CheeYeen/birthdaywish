@@ -189,7 +189,7 @@
     }
   }
 
-  // 绽放蛋糕同源粉金星尘版「精致半身小狐狸」烟花（尺寸精巧缩半 + 大小错落星核 + 十字星芒闪烁）
+  // 绽放蛋糕同源粉金星尘版琳娜贝儿烟花（前两发精致半身 + 压轴高清晰度全身张开双手欢呼款）
   function explodeLinaBellPoseShell(x, y, poseName, sizeMult) {
     const models = window.LINABELL_FW_MODELS;
     if (!models || !models.poses || !models.poses[poseName]) return;
@@ -198,15 +198,16 @@
     const mobile = skyW < 768;
     const baseRadius = mobile ? Math.min(skyW * 0.132, 52) : Math.min(skyH * 0.138, 94);
     const rad = baseRadius * (sizeMult || 1.0);
+    const isFullBody = (poseName === "openArms");
+    const jitter = isFullBody ? 0.20 : 1.0;
 
     for (let i = 0; i < arr.length; i += 3) {
       const nx = arr[i] / 1000;
       const ny = arr[i + 1] / 1000;
-      const dx = nx * rad + (Math.random() - 0.5) * 1.1;
-      const dy = ny * rad + (Math.random() - 0.5) * 1.1;
+      const dx = nx * rad + (Math.random() - 0.5) * jitter;
+      const dy = ny * rad + (Math.random() - 0.5) * jitter;
       const cIdx = arr[i + 2] || 0;
-      // 眼睛星眸、耳尖与兰花花心处点缀精致十字四芒星
-      const isKeySparkle = (cIdx === 2) || (ny < -0.78 && Math.random() < 0.25) || (Math.random() < 0.08);
+      const isKeySparkle = (cIdx === 2) || (ny < -0.78 && Math.random() < 0.22) || (Math.random() < 0.06);
       fwSparks.push({
         isPortrait: true,
         cx: x,
@@ -217,23 +218,23 @@
         y: y,
         prevX: x,
         prevY: y,
-        driftVx: (Math.random() - 0.5) * 0.65,
-        driftVy: 0.28 + Math.random() * 0.58,
+        driftVx: (Math.random() - 0.5) * 0.60,
+        driftVy: 0.26 + Math.random() * 0.55,
         phase: Math.random() * Math.PI * 2,
         col: pal[cIdx] || "#f8b2cc",
-        rCore: (cIdx === 2 ? 1.38 : (0.68 + Math.random() * 0.72)),
+        rCore: (cIdx === 2 ? 1.45 : (isFullBody ? (0.85 + Math.random() * 0.52) : (0.68 + Math.random() * 0.72))),
         isCross: isKeySparkle,
         age: 0,
-        maxAge: 124 + Math.floor(Math.random() * 18)
+        maxAge: (isFullBody ? 138 : 124) + Math.floor(Math.random() * 18)
       });
     }
 
-    // 围绕小狐狸轮廓伴生一层极细碎的蛋糕同款香槟玫瑰金仙女微尘，与下方星尘蛋糕自然融为一体
+    // 外圈伴生细碎香槟玫瑰金仙女微尘（全身款仅分布在轮廓外围光环，绝不进入五官内部遮挡清晰度！）
     const dustCols = ["#ffe5ab", "#f8b2cc", "#fff6e8"];
-    const dustCount = mobile ? 34 : 52;
+    const dustCount = mobile ? 28 : 44;
     for (let d = 0; d < dustCount; d++) {
       const a = Math.random() * Math.PI * 2;
-      const rr = rad * (0.35 + Math.random() * 0.82);
+      const rr = isFullBody ? (rad * (1.02 + Math.random() * 0.26)) : (rad * (0.38 + Math.random() * 0.80));
       fwSparks.push({
         isPortrait: true,
         cx: x,
@@ -248,7 +249,7 @@
         driftVy: 0.35 + Math.random() * 0.7,
         phase: Math.random() * Math.PI * 2,
         col: dustCols[d % dustCols.length],
-        rCore: 0.48 + Math.random() * 0.38,
+        rCore: 0.48 + Math.random() * 0.36,
         isCross: false,
         age: 0,
         maxAge: 108 + Math.floor(Math.random() * 22)
@@ -284,7 +285,7 @@
     const isLinaPose = (
       shellType === "pose_classic" ||
       shellType === "pose_magnifier" ||
-      shellType === "pose_cheeks"
+      shellType === "pose_arms"
     );
     const isPinkShell = isLinaPose || shellType === "heart" || shellType === "paw";
     const flashColor = isPinkShell
@@ -293,9 +294,9 @@
     fwFlashes.push({
       x: x,
       y: y,
-      r: (skyW < 768 ? 68 : 112) * (isLinaPose ? 1.08 : 1.0),
+      r: (skyW < 768 ? 68 : 112) * (shellType === "pose_arms" ? 1.25 : 1.05),
       rgb: flashColor,
-      alpha: isLinaPose ? 0.20 : 0.25
+      alpha: isLinaPose ? 0.18 : 0.25
     });
 
     if (shellType === "pose_classic") {
@@ -306,8 +307,9 @@
       explodeLinaBellPoseShell(x, y, "magnifier", 1.0);
       return;
     }
-    if (shellType === "pose_cheeks") {
-      explodeLinaBellPoseShell(x, y, "cupCheeks", 1.10);
+    if (shellType === "pose_arms") {
+      // 压轴全身礼帽百褶裙张开双手欢呼款：适中偏大气 (~154px)，既清晰展现全身裙摆又不碰下方蜡烛！
+      explodeLinaBellPoseShell(x, y, "openArms", 1.48);
       return;
     }
     if (shellType === "paw") {
@@ -412,15 +414,15 @@
       [340,  0.66, 0.78, 0.24, "ring",   1],
       [700,  0.30, 0.24, 0.29, "paw",    0],
       [880,  0.70, 0.76, 0.29, "paw",    1],
-      // 第二幕：左中空「经典兰花款小狐狸」& 右中空「金色放大镜款小狐狸」错落辉映
+      // 第二幕：左中空「经典兰花款」& 右中空「金色放大镜款」（完全保留前两发好评效果！）
       [1850, 0.36, 0.28, 0.20, "pose_classic",   2],
       [2950, 0.64, 0.72, 0.20, "pose_magnifier", 1],
-      // 第三幕（压轴）：五连对称扇形香槟金柳簇拥中央「双手捧脸托腮小狐狸」！
-      [4250, 0.45, 0.16, 0.28, "willow",      0],
-      [4360, 0.48, 0.31, 0.23, "crown",       1],
-      [4480, 0.50, 0.50, 0.18, "pose_cheeks", 2],
-      [4600, 0.52, 0.69, 0.23, "crown",       1],
-      [4710, 0.55, 0.84, 0.28, "willow",      0]
+      // 第三幕（压轴）：远端左右两侧金柳拱卫留出中央纯净黑空 + 正中绽放高清晰度「全身礼帽百褶裙张开双手欢呼款」！
+      [4250, 0.32, 0.14, 0.27, "willow",    0],
+      [4350, 0.68, 0.86, 0.27, "willow",    0],
+      [4520, 0.50, 0.50, 0.175, "pose_arms", 2],
+      [5150, 0.26, 0.18, 0.33, "paw",       1],
+      [5250, 0.74, 0.82, 0.33, "paw",       1]
     ];
     cueSheet.forEach(function (c) {
       const tid = setTimeout(function () {
@@ -431,7 +433,7 @@
 
     const restoreTid = setTimeout(function () {
       elUniverseStage.classList.remove("is-fireworks-playing");
-    }, 8100);
+    }, 8400);
     fireworkTimers.push(restoreTid);
   }
 
