@@ -1458,7 +1458,12 @@
     micStream: null,
     micAudioCtx: null,
     micAnalyser: null,
-    micDataArr: null,
+    micFreqArr: null,
+    micTimeArr: null,
+    micBinHz: 46.875,
+    micStartMs: 0,
+    calibFrames: 0,
+    ambientDb: -56.0,
     micReady: false,
     dimFactor: 1.0,
     blownAtMs: 0
@@ -1467,7 +1472,8 @@
   function stopMicStream() {
     wishState.micReady = false;
     wishState.micAnalyser = null;
-    wishState.micDataArr = null;
+    wishState.micFreqArr = null;
+    wishState.micTimeArr = null;
     if (wishState.micStream) {
       try {
         wishState.micStream.getTracks().forEach(function (t) { t.stop(); });
@@ -1526,10 +1532,14 @@
     }
     MUSIC.playSparkleChime();
 
-    // 尝试开启真实麦克风吹气检测（关闭浏览器降噪，以便精准捕捉吹气的柔和低频气流声！）
+    // 开启自适应麦克风吹气检测：开启回声消除(滤掉八音盒自身音乐)与自动增益(安静环境灵敏捕捉轻吹)，配合频谱识别过滤周围人声！
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: false,
+          autoGainControl: true
+        }
       }).then(function (stream) {
         if (wishState.phase !== "wishing" || currentMode !== "cake") {
           stream.getTracks().forEach(function (t) { t.stop(); });
@@ -1541,14 +1551,21 @@
         if (mCtx.state === "suspended") mCtx.resume();
         const src = mCtx.createMediaStreamSource(stream);
         const analyser = mCtx.createAnalyser();
-        analyser.fftSize = 512;
-        analyser.smoothingTimeConstant = 0.42;
+        analyser.fftSize = 1024;
+        analyser.minDecibels = -95;
+        analyser.maxDecibels = -15;
+        analyser.smoothingTimeConstant = 0.35;
         src.connect(analyser);
 
         wishState.micStream = stream;
         wishState.micAudioCtx = mCtx;
         wishState.micAnalyser = analyser;
-        wishState.micDataArr = new Uint8Array(analyser.frequencyBinCount);
+        wishState.micFreqArr = new Uint8Array(analyser.frequencyBinCount);
+        wishState.micTimeArr = new Uint8Array(analyser.fftSize);
+        wishState.micBinHz = (mCtx.sampleRate || 48000) / analyser.fftSize;
+        wishState.micStartMs = performance.now();
+        wishState.calibFrames = 0;
+        wishState.ambientDb = -56.0;
         wishState.micReady = true;
 
         if (elWishLabel && wishState.phase === "wishing") {
@@ -2215,26 +2232,102 @@
       worldPos[i3 + 2] = rz;
     }
 
-    // 生日蛋糕许愿吹蜡烛：实时采样麦克风呼气风力 + 长按/轻触风力 + 吹灭微暗绽放曲线
+    // 生日蛋糕许愿吹蜡烛：自适应环境底噪校准 + 人声谐波抑制 + 呼气气流识别
     if (wishState.phase === "wishing" && wishState.candlesLit && currentMode === "cake") {
       let micWind = 0.0;
-      if (wishState.micReady && wishState.micAnalyser && wishState.micDataArr) {
-        wishState.micAnalyser.getByteFrequencyData(wishState.micDataArr);
-        let lowSum = 0;
-        for (let b = 1; b <= 18; b++) lowSum += wishState.micDataArr[b];
-        const lowAvg = lowSum / 18;
-        micWind = clamp((lowAvg - 34) / 72, 0.0, 1.0);
+      if (wishState.micReady && wishState.micAnalyser && wishState.micFreqArr && wishState.micTimeArr) {
+        const fArr = wishState.micFreqArr;
+        const tArr = wishState.micTimeArr;
+        wishState.micAnalyser.getByteFrequencyData(fArr);
+        wishState.micAnalyser.getByteTimeDomainData(tArr);
+
+        // 1) 计算实时时域能量 (dBFS)，跳过刚接通麦克风前几毫秒的全零空帧
+        let sumSq = 0.0;
+        for (let i = 0; i < tArr.length; i++) {
+          const s = (tArr[i] - 128) / 128;
+          sumSq += s * s;
+        }
+        if (sumSq > 1e-8) {
+          const rms = Math.sqrt(sumSq / tArr.length);
+          const curDb = clamp(20 * Math.log10(Math.max(rms, 0.00004)), -76.0, 0.0);
+
+          // 2) 频谱特征提取：区分「呼气气流 (超低频风压 + 高频平滑嘶声)」与「人声说话 (中频元音尖峰谐波)」
+          const binHz = wishState.micBinHz || 46.875;
+          const lowEnd = Math.max(2, Math.round(220 / binHz));
+          const voiceStart = Math.max(lowEnd + 1, Math.round(260 / binHz));
+          const voiceEnd = Math.min(fArr.length - 1, Math.round(1550 / binHz));
+          const hissStart = Math.min(fArr.length - 2, Math.round(1800 / binHz));
+          const hissEnd = Math.min(fArr.length - 1, Math.round(5800 / binHz));
+
+          let lowSum = 0;
+          for (let b = 1; b <= lowEnd; b++) lowSum += fArr[b];
+          const lowWindAvg = lowSum / lowEnd;
+
+          let voiceSum = 0;
+          let voiceMax = 0;
+          for (let b = voiceStart; b <= voiceEnd; b++) {
+            const v = fArr[b];
+            voiceSum += v;
+            if (v > voiceMax) voiceMax = v;
+          }
+          const voiceAvg = voiceSum / Math.max(1, voiceEnd - voiceStart + 1);
+          const voiceCrest = voiceMax - voiceAvg; // 说话/笑声有明显谐波尖峰，吹气则平坦柔和
+
+          let hissSum = 0;
+          for (let b = hissStart; b <= hissEnd; b++) hissSum += fArr[b];
+          const hissAvg = hissSum / Math.max(1, hissEnd - hissStart + 1);
+
+          const elapsedMic = now - wishState.micStartMs;
+          if (elapsedMic < 240 || wishState.calibFrames < 6) {
+            // 前 0.24s 快速采样当前环境底噪（若用户一按就立刻大力吹气，限制底噪上限防锁死）
+            const cappedSample = (lowWindAvg > voiceAvg * 1.05 && curDb > -36) ? -42.0 : Math.min(curDb, -22.0);
+            if (wishState.calibFrames === 0) {
+              wishState.ambientDb = cappedSample;
+            } else {
+              wishState.ambientDb = wishState.ambientDb * 0.72 + cappedSample * 0.28;
+            }
+            wishState.calibFrames++;
+          } else {
+            const isQuietRoom = wishState.ambientDb < -44.0;
+            const reqDeltaDb = isQuietRoom ? 4.8 : (wishState.ambientDb < -32.0 ? 7.2 : 9.2);
+            const deltaDb = curDb - wishState.ambientDb;
+
+            // 安静环境：任何平缓无强烈人声尖峰的呼气即灵敏响应；多人嘈杂环境：必须具备风压或唇齿呼气频谱特征！
+            let isBreathLike;
+            if (isQuietRoom) {
+              const isLoudSpeech = (voiceCrest > 45 && lowWindAvg < voiceAvg * 0.70 && hissAvg < voiceAvg * 0.40);
+              isBreathLike = !isLoudSpeech && (lowWindAvg > 14 || hissAvg > 10 || voiceCrest < 38);
+            } else {
+              isBreathLike =
+                (lowWindAvg >= voiceAvg * 0.86) ||
+                (hissAvg >= voiceAvg * 0.54 && voiceCrest < 30);
+            }
+
+            if (deltaDb >= reqDeltaDb && isBreathLike) {
+              micWind = clamp((deltaDb - reqDeltaDb + 2.8) / 10.5, 0.20, 1.0);
+            } else {
+              // 持续追踪环境底噪：变安静时快速回落，周围持续交谈时缓慢抬高底噪防止误触
+              if (curDb < wishState.ambientDb) {
+                wishState.ambientDb = wishState.ambientDb * 0.85 + curDb * 0.15;
+              } else if (!isBreathLike) {
+                wishState.ambientDb = Math.min(-16.0, wishState.ambientDb * 0.985 + curDb * 0.015);
+              }
+            }
+          }
+        }
       }
+
       const holdWind = wishState.isHoldingBtn ? 0.90 : 0.0;
       const gustWind = (now < wishState.autoGustUntil) ? 0.96 : 0.0;
       const activeWind = Math.max(micWind, holdWind, gustWind);
 
       wishState.windForce += (activeWind - wishState.windForce) * 0.28;
 
-      if (activeWind > 0.10) {
-        wishState.blowProgress = Math.min(1.0, wishState.blowProgress + activeWind * 0.034);
+      if (activeWind > 0.12) {
+        wishState.blowProgress = Math.min(1.0, wishState.blowProgress + (0.020 + activeWind * 0.028));
       } else {
-        wishState.blowProgress = Math.max(0.0, wishState.blowProgress - 0.0045);
+        // 非连续呼气（如说话停顿、拍手杂音）快速回落归零，彻底杜绝嘈杂环境慢慢自己蓄满！
+        wishState.blowProgress = Math.max(0.0, wishState.blowProgress - 0.022);
       }
 
       if (elWishFill) {
