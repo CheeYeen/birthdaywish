@@ -517,6 +517,9 @@ html, body {
   position: absolute;
   left: 0;
   top: 0;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  text-align: center;
   padding: 6px 14px;
   border-radius: 999px;
   font-size: clamp(12px, 1.15vw, 13.5px);
@@ -567,19 +570,26 @@ html, body {
   }
 }
 
-/* 球星专属进球庆祝顶部流光横幅 */
+/* 球星专属进球庆祝与许愿成真流光横幅（自适应宽度 + 严格水平居中） */
 .goal-banner {
   position: fixed;
-  top: clamp(72px, 11vh, 108px);
+  top: clamp(68px, 9.5vh, 98px);
   left: 50%;
   transform: translateX(-50%) translateY(0) scale(1);
   z-index: 65;
-  padding: 10px 26px;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  padding: 10px 24px;
   border-radius: 999px;
   font-family: "Georgia", "PingFang SC", serif;
   font-weight: 700;
   font-size: clamp(14px, 1.8vw, 18px);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   pointer-events: none;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -1310,23 +1320,32 @@ html, body {
     opacity: 0.72;
   }
 
+  .goal-banner {
+    top: clamp(56px, 7.5vh, 76px);
+    padding: 8px 18px;
+    font-size: clamp(12px, 3.35vw, 14px);
+    letter-spacing: 0.05em;
+    white-space: normal;
+  }
+
+  .goal-banner.is-wish {
+    top: clamp(178px, 23vh, 204px);
+    letter-spacing: 0.06em;
+  }
+
   .gesture-hint {
     display: block;
     left: 12px;
     right: 12px;
-    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 54px);
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px);
     text-align: center;
-    font-size: 11px;
+    font-size: 10.5px;
     color: rgba(238, 214, 222, 0.68);
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
   }
 
-  .universe-stage.is-cake-mode .gesture-hint {
-    opacity: 0;
-  }
-
   .cake-wish-wrap {
-    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 54px);
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 78px);
   }
 
   .wish-candle-btn {
@@ -1335,7 +1354,7 @@ html, body {
   }
 
   .mode-dock {
-    bottom: max(18px, env(safe-area-inset-bottom));
+    bottom: max(14px, env(safe-area-inset-bottom));
     padding: 6px;
     gap: 5px;
   }
