@@ -474,6 +474,12 @@ html, body {
   pointer-events: none;
 }
 
+/* 吹灭蜡烛绽放夜空烟花期间：顶部大标题柔和退暗让位，把纯净夜空留给小狐狸星尘烟花 */
+.universe-stage.is-fireworks-playing .hero-copy {
+  opacity: 0.14;
+  transition: opacity 0.85s ease;
+}
+
 .particle-canvas {
   position: absolute;
   inset: 0;

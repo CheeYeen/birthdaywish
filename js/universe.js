@@ -133,6 +133,7 @@
     while (fireworkTimers.length > 0) {
       clearTimeout(fireworkTimers.pop());
     }
+    elUniverseStage.classList.remove("is-fireworks-playing");
   }
 
   function launchFireworkShell(startXRatio, targetXRatio, targetYRatio, shellType, soundVariant) {
@@ -188,20 +189,24 @@
     }
   }
 
-  // 绽放用户上传的四款琳娜贝儿专属姿势烟花：classicOrchid / magnifier / cupCheeks / openArms
+  // 绽放蛋糕同源粉金星尘版「精致半身小狐狸」烟花（尺寸精巧缩半 + 大小错落星核 + 十字星芒闪烁）
   function explodeLinaBellPoseShell(x, y, poseName, sizeMult) {
     const models = window.LINABELL_FW_MODELS;
     if (!models || !models.poses || !models.poses[poseName]) return;
     const arr = models.poses[poseName];
     const pal = models.palette;
     const mobile = skyW < 768;
-    const baseRadius = mobile ? Math.min(skyW * 0.255, 100) : Math.min(skyH * 0.225, 168);
+    const baseRadius = mobile ? Math.min(skyW * 0.132, 52) : Math.min(skyH * 0.138, 94);
     const rad = baseRadius * (sizeMult || 1.0);
 
     for (let i = 0; i < arr.length; i += 3) {
-      const dx = (arr[i] / 1000) * rad;
-      const dy = (arr[i + 1] / 1000) * rad;
+      const nx = arr[i] / 1000;
+      const ny = arr[i + 1] / 1000;
+      const dx = nx * rad + (Math.random() - 0.5) * 1.1;
+      const dy = ny * rad + (Math.random() - 0.5) * 1.1;
       const cIdx = arr[i + 2] || 0;
+      // 眼睛星眸、耳尖与兰花花心处点缀精致十字四芒星
+      const isKeySparkle = (cIdx === 2) || (ny < -0.78 && Math.random() < 0.25) || (Math.random() < 0.08);
       fwSparks.push({
         isPortrait: true,
         cx: x,
@@ -212,58 +217,85 @@
         y: y,
         prevX: x,
         prevY: y,
-        driftVx: (Math.random() - 0.5) * 0.7,
-        driftVy: 0.35 + Math.random() * 0.65,
+        driftVx: (Math.random() - 0.5) * 0.65,
+        driftVy: 0.28 + Math.random() * 0.58,
         phase: Math.random() * Math.PI * 2,
-        col: pal[cIdx] || "#ff92c0",
-        isAccent: (cIdx >= 2),
+        col: pal[cIdx] || "#f8b2cc",
+        rCore: (cIdx === 2 ? 1.38 : (0.68 + Math.random() * 0.72)),
+        isCross: isKeySparkle,
         age: 0,
-        maxAge: 132 + Math.floor(Math.random() * 16)
+        maxAge: 124 + Math.floor(Math.random() * 18)
+      });
+    }
+
+    // 围绕小狐狸轮廓伴生一层极细碎的蛋糕同款香槟玫瑰金仙女微尘，与下方星尘蛋糕自然融为一体
+    const dustCols = ["#ffe5ab", "#f8b2cc", "#fff6e8"];
+    const dustCount = mobile ? 34 : 52;
+    for (let d = 0; d < dustCount; d++) {
+      const a = Math.random() * Math.PI * 2;
+      const rr = rad * (0.35 + Math.random() * 0.82);
+      fwSparks.push({
+        isPortrait: true,
+        cx: x,
+        cy: y,
+        dx: Math.cos(a) * rr,
+        dy: Math.sin(a) * rr,
+        x: x,
+        y: y,
+        prevX: x,
+        prevY: y,
+        driftVx: (Math.random() - 0.5) * 0.9,
+        driftVy: 0.35 + Math.random() * 0.7,
+        phase: Math.random() * Math.PI * 2,
+        col: dustCols[d % dustCols.length],
+        rCore: 0.48 + Math.random() * 0.38,
+        isCross: false,
+        age: 0,
+        maxAge: 108 + Math.floor(Math.random() * 22)
       });
     }
   }
 
-  // 琳娜贝儿小狐狸爪印：大肉垫 + 4 个小趾垫
+  // 琳娜贝儿小狐狸爪印：精致小巧粉金肉垫 + 4 个小趾垫
   function explodePawShell(x, y) {
     const mobile = skyW < 768;
-    const unit = mobile ? 42 : 60;
+    const unit = mobile ? 28 : 44;
     const vScale = unit * (1 - 0.958);
-    const dens = mobile ? 0.8 : 1.0;
-    const pts = ringPoints(0, 0.32, 0.62, 0.5, Math.round(26 * dens));
+    const dens = mobile ? 0.75 : 0.95;
+    const pts = ringPoints(0, 0.32, 0.62, 0.5, Math.round(22 * dens));
     [[-0.78, -0.3], [-0.28, -0.72], [0.28, -0.72], [0.78, -0.3]].forEach(function (c) {
-      ringPoints(c[0], c[1], 0.22, 0.26, Math.round(9 * dens)).forEach(function (pt) { pts.push(pt); });
+      ringPoints(c[0], c[1], 0.22, 0.26, Math.round(8 * dens)).forEach(function (pt) { pts.push(pt); });
     });
-    const tilt = (Math.random() - 0.5) * 0.5;
+    const tilt = (Math.random() - 0.5) * 0.45;
     const cT = Math.cos(tilt);
     const sT = Math.sin(tilt);
     const rotated = pts.map(function (p) {
       return [p[0] * cT - p[1] * sT, p[0] * sT + p[1] * cT];
     });
     pushShapeSparks(x, y, rotated, vScale, function (i) {
-      return i % 3 === 0 ? "#fff3f8" : "#ffa8cc";
-    }, { width: 1.9, maxAge: 90 });
+      return i % 3 === 0 ? "#fff4e4" : "#f8b4cd";
+    }, { width: 1.5, maxAge: 86 });
   }
 
   function explodeDisneyShell(x, y, shellType, soundVariant) {
-    const mobileScale = skyW < 768 ? 0.76 : 1.0;
+    const mobileScale = skyW < 768 ? 0.72 : 1.0;
     MUSIC.playFireworkBloom(soundVariant);
 
     const isLinaPose = (
       shellType === "pose_classic" ||
       shellType === "pose_magnifier" ||
-      shellType === "pose_cheeks" ||
-      shellType === "pose_arms"
+      shellType === "pose_cheeks"
     );
     const isPinkShell = isLinaPose || shellType === "heart" || shellType === "paw";
     const flashColor = isPinkShell
-      ? "255, 168, 206"
-      : (shellType === "ring" ? "232, 184, 255" : "255, 224, 158");
+      ? "248, 178, 204"
+      : (shellType === "ring" ? "242, 206, 232" : "255, 226, 168");
     fwFlashes.push({
       x: x,
       y: y,
-      r: (skyW < 768 ? 92 : 146) * (shellType === "pose_arms" ? 1.28 : (isLinaPose ? 1.15 : 1.0)),
+      r: (skyW < 768 ? 68 : 112) * (isLinaPose ? 1.08 : 1.0),
       rgb: flashColor,
-      alpha: isLinaPose ? 0.24 : 0.30
+      alpha: isLinaPose ? 0.20 : 0.25
     });
 
     if (shellType === "pose_classic") {
@@ -271,15 +303,11 @@
       return;
     }
     if (shellType === "pose_magnifier") {
-      explodeLinaBellPoseShell(x, y, "magnifier", 1.02);
+      explodeLinaBellPoseShell(x, y, "magnifier", 1.0);
       return;
     }
     if (shellType === "pose_cheeks") {
-      explodeLinaBellPoseShell(x, y, "cupCheeks", 1.08);
-      return;
-    }
-    if (shellType === "pose_arms") {
-      explodeLinaBellPoseShell(x, y, "openArms", 1.20);
+      explodeLinaBellPoseShell(x, y, "cupCheeks", 1.10);
       return;
     }
     if (shellType === "paw") {
@@ -288,12 +316,12 @@
     }
 
     if (shellType === "heart") {
-      // 1) 樱花粉金爱心礼花弹
-      const n = Math.round(44 * mobileScale);
-      const tilt = (Math.random() - 0.5) * 0.24;
+      // 1) 蛋糕同色系樱花玫瑰金×香槟白爱心礼花
+      const n = Math.round(38 * mobileScale);
+      const tilt = (Math.random() - 0.5) * 0.22;
       const cosT = Math.cos(tilt);
       const sinT = Math.sin(tilt);
-      const scale = (skyW < 768 ? 0.165 : 0.225);
+      const scale = (skyW < 768 ? 0.125 : 0.185);
       for (let i = 0; i < n; i++) {
         const t = (Math.PI * 2 * i) / n;
         const hx = 16 * Math.pow(Math.sin(t), 3);
@@ -302,99 +330,97 @@
         const vy = (hx * sinT + hy * cosT) * scale;
         fwSparks.push({
           x: x, y: y,
-          vx: vx * (0.94 + Math.random() * 0.12),
-          vy: vy * (0.94 + Math.random() * 0.12),
+          vx: vx * (0.95 + Math.random() * 0.10),
+          vy: vy * (0.95 + Math.random() * 0.10),
           drag: 0.958,
-          gravity: 0.022,
+          gravity: 0.020,
           hist: [[x, y]],
           maxHist: 5,
-          col: i % 3 === 0 ? "#fff2f7" : (i % 2 === 0 ? "#ff94be" : "#ffd89b"),
-          width: 1.9,
+          col: i % 3 === 0 ? "#fff4e4" : (i % 2 === 0 ? "#f8b2cc" : "#ffe2a4"),
+          width: 1.55,
           strobe: (i % 2 === 0),
           age: 0,
-          maxAge: 66 + Math.floor(Math.random() * 16)
+          maxAge: 64 + Math.floor(Math.random() * 14)
         });
       }
     } else if (shellType === "ring") {
-      // 2) 双层同心紫兰×香槟金星环牡丹弹
-      const innerN = Math.round(22 * mobileScale);
-      const outerN = Math.round(36 * mobileScale);
-      const spdScale = skyW < 768 ? 0.82 : 1.05;
+      // 2) 柔雾兰花粉×香槟暖金同心星环
+      const innerN = Math.round(20 * mobileScale);
+      const outerN = Math.round(32 * mobileScale);
+      const spdScale = skyW < 768 ? 0.68 : 0.92;
       for (let i = 0; i < innerN; i++) {
         const a = (Math.PI * 2 * i) / innerN;
-        const sp = (2.1 + Math.random() * 0.35) * spdScale;
+        const sp = (1.9 + Math.random() * 0.3) * spdScale;
         fwSparks.push({
           x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-          drag: 0.962, gravity: 0.026, hist: [[x, y]], maxHist: 4,
-          col: "#ffe79e", width: 1.7, strobe: false, age: 0, maxAge: 58 + Math.floor(Math.random() * 14)
+          drag: 0.962, gravity: 0.024, hist: [[x, y]], maxHist: 4,
+          col: "#ffe5ad", width: 1.45, strobe: false, age: 0, maxAge: 56 + Math.floor(Math.random() * 14)
         });
       }
       for (let j = 0; j < outerN; j++) {
         const a2 = (Math.PI * 2 * j) / outerN + 0.08;
-        const sp2 = (3.8 + Math.random() * 0.55) * spdScale;
+        const sp2 = (3.4 + Math.random() * 0.45) * spdScale;
         fwSparks.push({
           x: x, y: y, vx: Math.cos(a2) * sp2, vy: Math.sin(a2) * sp2,
-          drag: 0.958, gravity: 0.030, hist: [[x, y]], maxHist: 5,
-          col: j % 2 === 0 ? "#e2a8ff" : "#ff9ec8", width: 1.9, strobe: true,
-          age: 0, maxAge: 68 + Math.floor(Math.random() * 16)
+          drag: 0.958, gravity: 0.028, hist: [[x, y]], maxHist: 5,
+          col: j % 2 === 0 ? "#eec6f8" : "#f8b2cc", width: 1.55, strobe: true,
+          age: 0, maxAge: 66 + Math.floor(Math.random() * 16)
         });
       }
     } else if (shellType === "crown") {
-      // 3) 迪士尼压轴缤纷梦幻皇冠礼花（粉金+冰蓝+兰花紫+闪烁仙女星尘）
-      const n = Math.round(62 * mobileScale);
-      const cols = ["#ffe394", "#ff9ec6", "#d9a8ff", "#9ee2ff", "#ffffff"];
-      const spdScale = skyW < 768 ? 0.85 : 1.12;
+      // 3) 蛋糕同色系香槟粉金星尘皇冠礼花
+      const n = Math.round(54 * mobileScale);
+      const cols = ["#ffe3a3", "#f8b4cd", "#fff5e6", "#eec6f8"];
+      const spdScale = skyW < 768 ? 0.72 : 0.98;
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2;
-        const ringLayer = (i % 3 === 0) ? (1.6 + Math.random() * 1.4) : (3.1 + Math.random() * 2.1);
+        const ringLayer = (i % 3 === 0) ? (1.4 + Math.random() * 1.2) : (2.7 + Math.random() * 1.8);
         const sp = ringLayer * spdScale;
         fwSparks.push({
           x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-          drag: 0.963, gravity: 0.034, hist: [[x, y]], maxHist: 6,
-          col: cols[i % cols.length], width: 1.85, strobe: true,
-          age: 0, maxAge: 76 + Math.floor(Math.random() * 22)
+          drag: 0.963, gravity: 0.032, hist: [[x, y]], maxHist: 6,
+          col: cols[i % cols.length], width: 1.5, strobe: true,
+          age: 0, maxAge: 74 + Math.floor(Math.random() * 20)
         });
       }
     } else {
-      // 4) 经典黄金锦冠垂柳烟花（长弧线金色流苏下垂 + 末端碎钻闪星）
-      const n = Math.round(54 * mobileScale);
-      const spdScale = skyW < 768 ? 0.84 : 1.08;
+      // 4) 经典香槟金锦冠垂柳烟花
+      const n = Math.round(48 * mobileScale);
+      const spdScale = skyW < 768 ? 0.72 : 0.96;
       for (let i = 0; i < n; i++) {
         const a = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.14;
-        const sp = (2.2 + Math.random() * 2.6) * spdScale;
+        const sp = (2.0 + Math.random() * 2.2) * spdScale;
         fwSparks.push({
           x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-          drag: 0.966, gravity: 0.038, hist: [[x, y]], maxHist: 6,
-          col: i % 4 === 0 ? "#fff7df" : (i % 2 === 0 ? "#ffe08c" : "#f7b679"),
-          width: 1.75, strobe: (i % 2 === 0),
-          age: 0, maxAge: 80 + Math.floor(Math.random() * 22)
+          drag: 0.966, gravity: 0.036, hist: [[x, y]], maxHist: 6,
+          col: i % 4 === 0 ? "#fff6e5" : (i % 2 === 0 ? "#ffe2a2" : "#f5be98"),
+          width: 1.45, strobe: (i % 2 === 0),
+          age: 0, maxAge: 78 + Math.floor(Math.random() * 20)
         });
       }
     }
   }
 
-  // 吹灭蜡烛触发：四幕式迪士尼×琳娜贝儿四款实拍造型烟花大秀！
+  // 吹灭蜡烛触发：顶部标题柔和退暗让位 + 三幕蛋糕同源粉金小狐狸烟花秀！
   function launchDisneyFireworksShow() {
     clearScheduledFireworks();
+    elUniverseStage.classList.add("is-fireworks-playing");
+
     const cueSheet = [
-      // 第一幕：迎宾金柳 + 粉紫星环 + 对称小狐狸爪印 + 高空爱心
-      [120,  0.34, 0.22, 0.27, "willow", 0],
-      [360,  0.66, 0.78, 0.25, "ring",   1],
-      [720,  0.30, 0.24, 0.34, "paw",    0],
-      [920,  0.70, 0.76, 0.34, "paw",    1],
-      // 第二幕：图3「经典紫兰花竖大拇指款」& 图4「举放大镜观察款」左右辉映
-      [1850, 0.36, 0.29, 0.24, "pose_classic",   2],
-      [3150, 0.64, 0.71, 0.24, "pose_magnifier", 1],
-      // 第三幕：图1「双手托腮捧脸甜笑款」中央高空绽放 + 两侧金柳伴飞
-      [4550, 0.28, 0.16, 0.30, "willow",      0],
-      [4680, 0.50, 0.50, 0.21, "pose_cheeks", 2],
-      [4800, 0.72, 0.84, 0.30, "willow",      0],
-      // 第四幕（大压轴）：迪士尼城堡五连扇形齐射 + 图2「礼帽百褶裙张开双臂欢呼款」正中璀璨收官！
-      [6350, 0.45, 0.15, 0.32, "willow",    0],
-      [6460, 0.48, 0.31, 0.26, "crown",     1],
-      [6580, 0.50, 0.50, 0.21, "pose_arms", 2],
-      [6700, 0.52, 0.69, 0.26, "crown",     1],
-      [6810, 0.55, 0.85, 0.32, "willow",    0]
+      // 第一幕：左右香槟金柳 + 精致粉金小爪印迎宾
+      [120,  0.34, 0.22, 0.25, "willow", 0],
+      [340,  0.66, 0.78, 0.24, "ring",   1],
+      [700,  0.30, 0.24, 0.29, "paw",    0],
+      [880,  0.70, 0.76, 0.29, "paw",    1],
+      // 第二幕：左中空「经典兰花款小狐狸」& 右中空「金色放大镜款小狐狸」错落辉映
+      [1850, 0.36, 0.28, 0.20, "pose_classic",   2],
+      [2950, 0.64, 0.72, 0.20, "pose_magnifier", 1],
+      // 第三幕（压轴）：五连对称扇形香槟金柳簇拥中央「双手捧脸托腮小狐狸」！
+      [4250, 0.45, 0.16, 0.28, "willow",      0],
+      [4360, 0.48, 0.31, 0.23, "crown",       1],
+      [4480, 0.50, 0.50, 0.18, "pose_cheeks", 2],
+      [4600, 0.52, 0.69, 0.23, "crown",       1],
+      [4710, 0.55, 0.84, 0.28, "willow",      0]
     ];
     cueSheet.forEach(function (c) {
       const tid = setTimeout(function () {
@@ -402,6 +428,11 @@
       }, c[0]);
       fireworkTimers.push(tid);
     });
+
+    const restoreTid = setTimeout(function () {
+      elUniverseStage.classList.remove("is-fireworks-playing");
+    }, 8100);
+    fireworkTimers.push(restoreTid);
   }
 
   let skyHadDynamic = false;
@@ -571,23 +602,34 @@
             skyCtx.stroke();
           }
 
-          // 双层发光星核（柔和外光晕 + 高亮彩色星芯 + 碎钻白点，零 shadowBlur 稳跑 60fps！）
-          const rCore = sp.isAccent ? 2.1 : 1.75;
+          // 蛋糕同质感星尘渲染：柔焦暖光晕 + 大小错落微粒星核 + 眼睛/耳尖处的十字四芒星(✦)闪烁！
+          const rc = sp.rCore || 1.0;
           skyCtx.fillStyle = sp.col;
-          skyCtx.globalAlpha = alpha * 0.28;
+          skyCtx.globalAlpha = alpha * 0.24;
           skyCtx.beginPath();
-          skyCtx.arc(sp.x, sp.y, rCore * 2.3, 0, Math.PI * 2);
+          skyCtx.arc(sp.x, sp.y, rc * 2.6, 0, Math.PI * 2);
           skyCtx.fill();
 
-          skyCtx.globalAlpha = Math.min(1, alpha * 0.96);
-          skyCtx.beginPath();
-          skyCtx.arc(sp.x, sp.y, rCore, 0, Math.PI * 2);
-          skyCtx.fill();
+          skyCtx.globalAlpha = Math.min(1, alpha * 0.92);
+          if (sp.isCross) {
+            const cr = rc * 2.6;
+            skyCtx.beginPath();
+            skyCtx.moveTo(sp.x, sp.y - cr);
+            skyCtx.quadraticCurveTo(sp.x, sp.y, sp.x + cr, sp.y);
+            skyCtx.quadraticCurveTo(sp.x, sp.y, sp.x, sp.y + cr);
+            skyCtx.quadraticCurveTo(sp.x, sp.y, sp.x - cr, sp.y);
+            skyCtx.quadraticCurveTo(sp.x, sp.y, sp.x, sp.y - cr);
+            skyCtx.fill();
+          } else {
+            skyCtx.beginPath();
+            skyCtx.arc(sp.x, sp.y, rc, 0, Math.PI * 2);
+            skyCtx.fill();
+          }
 
           if ((s + sp.age) % 3 === 0) {
-            skyCtx.fillStyle = "#ffffff";
-            skyCtx.globalAlpha = Math.min(1, alpha * 0.88);
-            skyCtx.fillRect(sp.x - 0.8, sp.y - 0.8, 1.6, 1.6);
+            skyCtx.fillStyle = "#fffaf2";
+            skyCtx.globalAlpha = Math.min(1, alpha * 0.82);
+            skyCtx.fillRect(sp.x - 0.55, sp.y - 0.55, 1.1, 1.1);
           }
           continue;
         }
@@ -2189,6 +2231,7 @@
       elCakeWishWrap.classList.toggle("is-hidden", mode !== "cake");
     }
     if (mode !== "cake") {
+      clearScheduledFireworks();
       stopMicStream();
       if (wishState.phase === "wishing") {
         resetWishBarToIdle();
