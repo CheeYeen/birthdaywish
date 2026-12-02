@@ -233,6 +233,49 @@ window.MusicBox = (function () {
     });
   }
 
+  let fwNoiseBuf = null;
+  // 远处迪士尼城堡夜空烟花柔和绽放声（低通丝绒气音 + 仙女尘微闪泛音，绝不刺耳喧宾夺主）
+  function playFireworkBloom(variant) {
+    const c = ensureContext();
+    if (!c) return;
+    const now = c.currentTime + 0.01;
+    if (!fwNoiseBuf) {
+      const len = Math.floor(c.sampleRate * 0.28);
+      fwNoiseBuf = c.createBuffer(1, len, c.sampleRate);
+      const d = fwNoiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+      }
+    }
+    const noise = c.createBufferSource();
+    noise.buffer = fwNoiseBuf;
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(460, now);
+    lp.frequency.exponentialRampToValueAtTime(125, now + 0.24);
+
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(0.001, now);
+    ng.gain.linearRampToValueAtTime(0.11, now + 0.016);
+    ng.gain.exponentialRampToValueAtTime(0.0005, now + 0.26);
+
+    noise.connect(lp);
+    lp.connect(ng);
+    ng.connect(dryGain);
+    ng.connect(convolver);
+    noise.start(now);
+    noise.stop(now + 0.27);
+
+    const sparkleSets = [
+      [1318.51, 1567.98],
+      [1174.66, 1760.00],
+      [1567.98, 2093.00]
+    ];
+    const pair = sparkleSets[(variant || 0) % sparkleSets.length];
+    pluckMusicBoxPin(pair[0], now + 0.03, 0.14);
+    pluckMusicBoxPin(pair[1], now + 0.09, 0.12);
+  }
+
   // Haaland #9 vs Olise #17 两套截然不同的专属庆祝音效
   function playGoalCelebration(player) {
     const c = ensureContext();
@@ -306,7 +349,9 @@ window.MusicBox = (function () {
     playSparkleChime: playSparkleChime,
     playCharmBounce: playCharmBounce,
     playWishGranted: playWishGranted,
+    playFireworkBloom: playFireworkBloom,
     playGoalCelebration: playGoalCelebration,
+    getAudioContext: ensureContext,
     get isPlaying() { return isPlaying; }
   };
 })();
