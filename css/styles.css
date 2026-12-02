@@ -570,15 +570,17 @@ html, body {
   }
 }
 
-/* 球星专属进球庆祝与许愿成真流光横幅（自适应宽度 + 严格水平居中） */
+/* 球星专属进球庆祝与许愿成真流光横幅（兼容 iOS WebKit 严格水平居中不折行） */
 .goal-banner {
   position: fixed;
   top: clamp(68px, 9.5vh, 98px);
-  left: 50%;
-  transform: translateX(-50%) translateY(0) scale(1);
-  z-index: 65;
-  width: max-content;
+  left: 14px;
+  right: 14px;
+  width: fit-content;
   max-width: calc(100vw - 28px);
+  margin: 0 auto;
+  transform: translateY(0) scale(1);
+  z-index: 65;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -598,7 +600,7 @@ html, body {
 
 .goal-banner.is-hidden {
   opacity: 0;
-  transform: translateX(-50%) translateY(-16px) scale(0.9);
+  transform: translateY(-16px) scale(0.9);
 }
 
 .goal-banner.is-haaland {
@@ -1322,15 +1324,15 @@ html, body {
 
   .goal-banner {
     top: clamp(56px, 7.5vh, 76px);
-    padding: 8px 18px;
-    font-size: clamp(12px, 3.35vw, 14px);
-    letter-spacing: 0.05em;
-    white-space: normal;
+    padding: 8px 16px;
+    font-size: clamp(11.5px, 3.25vw, 14px);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
   }
 
   .goal-banner.is-wish {
-    top: clamp(178px, 23vh, 204px);
-    letter-spacing: 0.06em;
+    top: clamp(174px, 22.5vh, 198px);
+    letter-spacing: 0.05em;
   }
 
   .gesture-hint {

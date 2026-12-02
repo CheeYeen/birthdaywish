@@ -309,7 +309,7 @@
     pitch = 0.22;
     velPitch = 0.0;
     smoothCenterX = (viewW >= 900) ? viewW * 0.705 : viewW * 0.50;
-    smoothCenterY = (viewW >= 900) ? viewH * 0.518 : viewH * 0.492;
+    smoothCenterY = (viewW >= 900) ? viewH * 0.508 : viewH * 0.468;
 
     applyTargetsForMode("tree", true);
     dockBtns.forEach(function (btn) {
@@ -2028,7 +2028,7 @@
   const worldPos = new Float32Array(PARTICLE_COUNT * 3);
 
   let smoothCenterX = (viewW >= 900) ? viewW * 0.705 : viewW * 0.50;
-  let smoothCenterY = (viewW >= 900) ? viewH * 0.518 : viewH * 0.492;
+  let smoothCenterY = (viewW >= 900) ? viewH * 0.508 : viewH * 0.468;
 
   function handleResize() {
     viewW = window.innerWidth;
@@ -2083,7 +2083,7 @@
     const desiredCenterX = isDesktop
       ? (currentMode === "galaxy" ? viewW * 0.54 : viewW * 0.705)
       : viewW * 0.50;
-    const desiredCenterY = isDesktop ? viewH * 0.518 : viewH * 0.492;
+    const desiredCenterY = isDesktop ? viewH * 0.508 : viewH * 0.468;
 
     smoothCenterX += (desiredCenterX - smoothCenterX) * 0.08;
     smoothCenterY += (desiredCenterY - smoothCenterY) * 0.08;
