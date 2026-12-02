@@ -157,28 +157,12 @@
     });
   }
 
-  // ---------- 琳娜贝儿造型烟花：把轮廓点转为粒子初速度，空气阻力下会定格成图案 ----------
-  function samplePolyline(pts, n) {
-    const segLens = [];
-    let total = 0;
-    for (let i = 1; i < pts.length; i++) {
-      const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-      segLens.push(L);
-      total += L;
-    }
+  // ---------- 琳娜贝儿四款实拍造型高密度星光烟花（500 星核精准还原神态与服饰道具！） ----------
+  function ringPoints(cx, cy, rx, ry, n) {
     const out = [];
-    for (let k = 0; k < n; k++) {
-      let d = (k / n) * total;
-      let s = 0;
-      while (s < segLens.length - 1 && d > segLens[s]) {
-        d -= segLens[s];
-        s++;
-      }
-      const t = segLens[s] > 0 ? d / segLens[s] : 0;
-      out.push([
-        pts[s][0] + (pts[s + 1][0] - pts[s][0]) * t,
-        pts[s][1] + (pts[s + 1][1] - pts[s][1]) * t
-      ]);
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n;
+      out.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
     }
     return out;
   }
@@ -204,82 +188,45 @@
     }
   }
 
-  function ringPoints(cx, cy, rx, ry, n) {
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      const a = (Math.PI * 2 * i) / n;
-      out.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
-    }
-    return out;
-  }
-
-  // 琳娜贝儿头像：圆脸 + 两只大尖耳 + 蓝眼睛 + 白色口鼻 + 左耳边的紫色兰花
-  function explodeLinaBellShell(x, y, big) {
+  // 绽放用户上传的四款琳娜贝儿专属姿势烟花：classicOrchid / magnifier / cupCheeks / openArms
+  function explodeLinaBellPoseShell(x, y, poseName, sizeMult) {
+    const models = window.LINABELL_FW_MODELS;
+    if (!models || !models.poses || !models.poses[poseName]) return;
+    const arr = models.poses[poseName];
+    const pal = models.palette;
     const mobile = skyW < 768;
-    const unit = (mobile ? 62 : 92) * (big ? 1.18 : 1.0);
-    const vScale = unit * (1 - 0.958);
-    const dens = mobile ? 0.78 : 1.0;
+    const baseRadius = mobile ? Math.min(skyW * 0.255, 100) : Math.min(skyH * 0.225, 168);
+    const rad = baseRadius * (sizeMult || 1.0);
 
-    // 头部外轮廓（单位坐标，y 向下）
-    const outline = [];
-    for (let i = 0; i <= 14; i++) {
-      const a = Math.PI - (i / 14) * Math.PI; // 左脸颊 → 下巴 → 右脸颊
-      outline.push([Math.cos(a) * 1.0, 0.1 + Math.sin(a) * 0.92]);
+    for (let i = 0; i < arr.length; i += 3) {
+      const dx = (arr[i] / 1000) * rad;
+      const dy = (arr[i + 1] / 1000) * rad;
+      const cIdx = arr[i + 2] || 0;
+      fwSparks.push({
+        isPortrait: true,
+        cx: x,
+        cy: y,
+        dx: dx,
+        dy: dy,
+        x: x,
+        y: y,
+        prevX: x,
+        prevY: y,
+        driftVx: (Math.random() - 0.5) * 0.7,
+        driftVy: 0.35 + Math.random() * 0.65,
+        phase: Math.random() * Math.PI * 2,
+        col: pal[cIdx] || "#ff92c0",
+        isAccent: (cIdx >= 2),
+        age: 0,
+        maxAge: 132 + Math.floor(Math.random() * 16)
+      });
     }
-    outline.push(
-      [0.96, -0.32], [0.88, -0.58],      // 右侧头
-      [1.06, -1.52],                       // 右耳尖
-      [0.36, -0.76], [0.0, -0.82], [-0.36, -0.76], // 头顶
-      [-1.06, -1.52],                      // 左耳尖
-      [-0.88, -0.58], [-0.96, -0.32], [-1.0, 0.1]
-    );
-    const outlinePts = samplePolyline(outline, Math.round(78 * dens));
-    pushShapeSparks(x, y, outlinePts, vScale, function (i) {
-      return i % 4 === 0 ? "#fff0f6" : "#ff9cc4";
-    }, { width: 2.0, maxAge: 104 });
-
-    // 内耳（淡粉）
-    const innerEarR = samplePolyline([[0.78, -0.62], [0.93, -1.24], [0.46, -0.78]], Math.round(10 * dens));
-    const innerEarL = samplePolyline([[-0.78, -0.62], [-0.93, -1.24], [-0.46, -0.78]], Math.round(10 * dens));
-    pushShapeSparks(x, y, innerEarR.concat(innerEarL), vScale, function () {
-      return "#ffd2e4";
-    }, { width: 1.5, strobe: false, maxAge: 98 });
-
-    // 蓝眼睛
-    const eyes = ringPoints(-0.38, -0.06, 0.08, 0.1, 5).concat(ringPoints(0.38, -0.06, 0.08, 0.1, 5));
-    pushShapeSparks(x, y, eyes, vScale, function () {
-      return "#8fc4ff";
-    }, { width: 2.2, strobe: false, maxAge: 100 });
-
-    // 白色口鼻 + 粉色小鼻子
-    const muzzle = ringPoints(0, 0.42, 0.36, 0.24, Math.round(16 * dens));
-    pushShapeSparks(x, y, muzzle, vScale, function () {
-      return "#fffaf2";
-    }, { width: 1.6, maxAge: 98 });
-    pushShapeSparks(x, y, ringPoints(0, 0.28, 0.05, 0.04, 4), vScale, function () {
-      return "#ff7fae";
-    }, { width: 2.4, strobe: false, maxAge: 100 });
-
-    // 左耳旁的紫色兰花（5 瓣）
-    const orchid = [];
-    for (let p = 0; p < 5; p++) {
-      const pa = (Math.PI * 2 * p) / 5 - Math.PI / 2;
-      const pcx = -0.66 + Math.cos(pa) * 0.15;
-      const pcy = -0.74 + Math.sin(pa) * 0.15;
-      ringPoints(pcx, pcy, 0.09, 0.09, 4).forEach(function (pt) { orchid.push(pt); });
-    }
-    pushShapeSparks(x, y, orchid, vScale, function (i) {
-      return i % 3 === 0 ? "#f3dcff" : "#c99bff";
-    }, { width: 1.8, maxAge: 100 });
-    pushShapeSparks(x, y, [[-0.66, -0.74]], vScale, function () {
-      return "#ffe08c";
-    }, { width: 2.6, strobe: false, maxAge: 100 });
   }
 
   // 琳娜贝儿小狐狸爪印：大肉垫 + 4 个小趾垫
   function explodePawShell(x, y) {
     const mobile = skyW < 768;
-    const unit = mobile ? 44 : 62;
+    const unit = mobile ? 42 : 60;
     const vScale = unit * (1 - 0.958);
     const dens = mobile ? 0.8 : 1.0;
     const pts = ringPoints(0, 0.32, 0.62, 0.5, Math.round(26 * dens));
@@ -301,20 +248,38 @@
     const mobileScale = skyW < 768 ? 0.76 : 1.0;
     MUSIC.playFireworkBloom(soundVariant);
 
-    const isPinkShell = (shellType === "heart" || shellType === "linabell" || shellType === "linabellBig" || shellType === "paw");
+    const isLinaPose = (
+      shellType === "pose_classic" ||
+      shellType === "pose_magnifier" ||
+      shellType === "pose_cheeks" ||
+      shellType === "pose_arms"
+    );
+    const isPinkShell = isLinaPose || shellType === "heart" || shellType === "paw";
     const flashColor = isPinkShell
       ? "255, 168, 206"
       : (shellType === "ring" ? "232, 184, 255" : "255, 224, 158");
     fwFlashes.push({
       x: x,
       y: y,
-      r: (skyW < 768 ? 88 : 138) * (shellType === "linabellBig" ? 1.3 : 1.0),
+      r: (skyW < 768 ? 92 : 146) * (shellType === "pose_arms" ? 1.28 : (isLinaPose ? 1.15 : 1.0)),
       rgb: flashColor,
-      alpha: 0.30
+      alpha: isLinaPose ? 0.24 : 0.30
     });
 
-    if (shellType === "linabell" || shellType === "linabellBig") {
-      explodeLinaBellShell(x, y, shellType === "linabellBig");
+    if (shellType === "pose_classic") {
+      explodeLinaBellPoseShell(x, y, "classicOrchid", 1.0);
+      return;
+    }
+    if (shellType === "pose_magnifier") {
+      explodeLinaBellPoseShell(x, y, "magnifier", 1.02);
+      return;
+    }
+    if (shellType === "pose_cheeks") {
+      explodeLinaBellPoseShell(x, y, "cupCheeks", 1.08);
+      return;
+    }
+    if (shellType === "pose_arms") {
+      explodeLinaBellPoseShell(x, y, "openArms", 1.20);
       return;
     }
     if (shellType === "paw") {
@@ -408,24 +373,28 @@
     }
   }
 
-  // 吹灭蜡烛触发：约 6 秒的三幕烟花秀（琳娜贝儿头像在横幅消失后才绽放，避免被挡住）
+  // 吹灭蜡烛触发：四幕式迪士尼×琳娜贝儿四款实拍造型烟花大秀！
   function launchDisneyFireworksShow() {
     clearScheduledFireworks();
     const cueSheet = [
-      // 第一幕：左右金柳 + 中央爱心
-      [120,  0.34, 0.24, 0.25, "willow", 0],
-      [420,  0.66, 0.76, 0.23, "ring",   1],
-      [780,  0.50, 0.50, 0.17, "heart",  2],
-      // 第二幕：左右两只小狐狸爪印 + 中央琳娜贝儿头像
-      [1500, 0.30, 0.24, 0.30, "paw",      0],
-      [1800, 0.70, 0.76, 0.30, "paw",      1],
-      [2350, 0.50, 0.50, 0.22, "linabell", 2],
-      // 第三幕：五连扇形齐射，正中央是大号琳娜贝儿压轴
-      [3800, 0.46, 0.16, 0.31, "willow",      0],
-      [3910, 0.48, 0.33, 0.25, "crown",       1],
-      [4020, 0.50, 0.50, 0.21, "linabellBig", 2],
-      [4130, 0.52, 0.67, 0.25, "crown",       1],
-      [4240, 0.54, 0.84, 0.31, "willow",      0]
+      // 第一幕：迎宾金柳 + 粉紫星环 + 对称小狐狸爪印 + 高空爱心
+      [120,  0.34, 0.22, 0.27, "willow", 0],
+      [360,  0.66, 0.78, 0.25, "ring",   1],
+      [720,  0.30, 0.24, 0.34, "paw",    0],
+      [920,  0.70, 0.76, 0.34, "paw",    1],
+      // 第二幕：图3「经典紫兰花竖大拇指款」& 图4「举放大镜观察款」左右辉映
+      [1850, 0.36, 0.29, 0.24, "pose_classic",   2],
+      [3150, 0.64, 0.71, 0.24, "pose_magnifier", 1],
+      // 第三幕：图1「双手托腮捧脸甜笑款」中央高空绽放 + 两侧金柳伴飞
+      [4550, 0.28, 0.16, 0.30, "willow",      0],
+      [4680, 0.50, 0.50, 0.21, "pose_cheeks", 2],
+      [4800, 0.72, 0.84, 0.30, "willow",      0],
+      // 第四幕（大压轴）：迪士尼城堡五连扇形齐射 + 图2「礼帽百褶裙张开双臂欢呼款」正中璀璨收官！
+      [6350, 0.45, 0.15, 0.32, "willow",    0],
+      [6460, 0.48, 0.31, 0.26, "crown",     1],
+      [6580, 0.50, 0.50, 0.21, "pose_arms", 2],
+      [6700, 0.52, 0.69, 0.26, "crown",     1],
+      [6810, 0.55, 0.85, 0.32, "willow",    0]
     ];
     cueSheet.forEach(function (c) {
       const tid = setTimeout(function () {
@@ -558,9 +527,71 @@
         }
       }
 
-      // 绽放垂柳长拖尾与末端碎钻闪星
+      // 绽放垂柳长拖尾 + 琳娜贝儿 500 星核高定星光点阵造型烟花
       for (let s = fwSparks.length - 1; s >= 0; s--) {
         const sp = fwSparks[s];
+        if (sp.isPortrait) {
+          sp.age++;
+          if (sp.age >= sp.maxAge) {
+            fwSparks.splice(s, 1);
+            continue;
+          }
+          sp.prevX = sp.x;
+          sp.prevY = sp.y;
+
+          let alpha = 1.0;
+          if (sp.age <= 22) {
+            // 阶段 1：礼花向外高速绽放成琳娜贝儿轮廓
+            const u = sp.age / 22;
+            const ease = 1 - Math.pow(1 - u, 3.2);
+            sp.x = sp.cx + sp.dx * ease;
+            sp.y = sp.cy + sp.dy * ease;
+            alpha = 0.45 + 0.55 * u;
+          } else if (sp.age <= 90) {
+            // 阶段 2：如同上海迪士尼夜空无人机×烟花秀般清晰定格闪烁 1.1 秒！
+            const holdT = sp.age - 22;
+            sp.x = sp.cx + sp.dx;
+            sp.y = sp.cy + sp.dy + holdT * 0.05;
+            alpha = 0.80 + 0.20 * Math.sin(sp.age * 0.36 + sp.phase);
+          } else {
+            // 阶段 3：化作漫天仙女星尘缓缓飘落消散
+            const dis = (sp.age - 90) / (sp.maxAge - 90);
+            sp.x = sp.cx + sp.dx + sp.driftVx * dis * 16;
+            sp.y = sp.cy + sp.dy + 3.4 + dis * dis * 28 + sp.driftVy * dis * 14;
+            alpha = Math.pow(1 - dis, 1.35) * (0.72 + 0.28 * Math.sin(sp.age * 0.6 + sp.phase));
+          }
+
+          if (sp.age <= 18) {
+            skyCtx.strokeStyle = sp.col;
+            skyCtx.globalAlpha = alpha * 0.45;
+            skyCtx.lineWidth = 1.2;
+            skyCtx.beginPath();
+            skyCtx.moveTo(sp.prevX, sp.prevY);
+            skyCtx.lineTo(sp.x, sp.y);
+            skyCtx.stroke();
+          }
+
+          // 双层发光星核（柔和外光晕 + 高亮彩色星芯 + 碎钻白点，零 shadowBlur 稳跑 60fps！）
+          const rCore = sp.isAccent ? 2.1 : 1.75;
+          skyCtx.fillStyle = sp.col;
+          skyCtx.globalAlpha = alpha * 0.28;
+          skyCtx.beginPath();
+          skyCtx.arc(sp.x, sp.y, rCore * 2.3, 0, Math.PI * 2);
+          skyCtx.fill();
+
+          skyCtx.globalAlpha = Math.min(1, alpha * 0.96);
+          skyCtx.beginPath();
+          skyCtx.arc(sp.x, sp.y, rCore, 0, Math.PI * 2);
+          skyCtx.fill();
+
+          if ((s + sp.age) % 3 === 0) {
+            skyCtx.fillStyle = "#ffffff";
+            skyCtx.globalAlpha = Math.min(1, alpha * 0.88);
+            skyCtx.fillRect(sp.x - 0.8, sp.y - 0.8, 1.6, 1.6);
+          }
+          continue;
+        }
+
         sp.vx *= sp.drag;
         sp.vy = sp.vy * sp.drag + sp.gravity;
         sp.x += sp.vx;
