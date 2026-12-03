@@ -688,19 +688,19 @@
   }
 
   function applyConfigTexts() {
-    const name = CFG.recipientName || "My Star";
+    const name = CFG.recipientName || "Yin Ping";
     const ui = CFG.uiLabels || {};
 
     setText("env-top-hint", CFG.envelopeTopHint || "A LITTLE MAGIC, SEALED FOR YOU");
-    setText("env-cover-script", CFG.envelopeCoverScript || "Happy Birthday · For You");
+    setText("env-cover-script", CFG.envelopeCoverScript || "Happy Birthday · Yin Ping");
     setText("env-sub-from", CFG.senderName ? ("from " + CFG.senderName) : "");
     setText("env-bottom-hint", CFG.envelopeBottomHint || "OPEN YOUR LITTLE UNIVERSE");
 
-    setText("letter-header", CFG.letterHeader || "WITH LOVE & STARDUST");
+    setText("letter-header", CFG.letterHeader || "BEST WISHES & STARDUST");
     setText("letter-title-prefix", CFG.letterTitle || "Happy Birthday,");
     setText("letter-recipient", name);
     setText("letter-date", CFG.envelopeDateText || "2026 · 12 · 01");
-    setText("letter-from", "from " + (CFG.senderName || "Yours"));
+    setText("letter-from", "from " + (CFG.senderName || "An Old Friend"));
     setText("enter-universe-btn", CFG.enterUniverseBtnText || "✦ 开启你的小宇宙");
 
     const linesBox = document.getElementById("letter-lines");
@@ -990,18 +990,18 @@
 
   const DEFAULT_WHISPERS = {
     charm1: "汪汪！捕捉今日份闪亮好运 ⭐",
-    charm2: "咔嚓 📸 定格最可爱的寿星！",
+    charm2: "咔嚓 📸 定格今日份寿星高光！",
     charm3: "裹紧小星毯，烦恼统统退散 ✨",
     charm4: "嘎嘎欢呼！新的一岁冲鸭 🐤⭐",
-    charm5: "寄出一封装满星光的生日情书 💌",
-    charm6: "今日甜度 100% 莓烦恼 🍓✨",
-    linabell1: "小侦探发现：最甜的寿星在这里 🌸💗",
-    linabell2: "放大镜认证：新岁快乐与偏爱翻倍 🔍💖",
+    charm5: "寄出一张装满星光的生日贺卡 ✉️",
+    charm6: "今日份草莓：100% 莓烦恼 🍓✨",
+    linabell1: "小侦探发现：今天的主角在这里 🌸🎉",
+    linabell2: "放大镜认证：新岁快乐与好运翻倍 🔍✨",
     topStar: "闭上眼许个愿吧，星星都听见啦 🌟",
     gifts: [
       "拆开一份新岁暴富与开心 🎁✨",
       "好运正在派送中，请寿星签收 🎀",
-      "愿你永远被温柔、鲜花与热爱包围 💖",
+      "愿你永远被鲜花、好运与热爱包围 🌷",
       "心想事成 Buff 已叠满 🎂🎉",
       "今日限定魔法：所有愿望即刻兑现 🪄✨"
     ]
@@ -1701,8 +1701,8 @@
     { type: "charm2",    w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 蓝莓小相机款" },
     { type: "charm3",    w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 卷发星星毯款" },
     { type: "charm4",    w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 小黄鸭欢呼款" },
-    { type: "charm5",    w: 45, h: 55, themeTarget: "twinkle",  title: "星星人 · 太阳花情书款" },
-    { type: "charm6",    w: 43, h: 55, themeTarget: "twinkle",  title: "星星人 · 红草莓甜心款" },
+    { type: "charm5",    w: 45, h: 55, themeTarget: "twinkle",  title: "星星人 · 太阳花贺卡款" },
+    { type: "charm6",    w: 43, h: 55, themeTarget: "twinkle",  title: "星星人 · 红草莓款" },
     { type: "gift",      w: 50, h: 52, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 0 },
     { type: "gift",      w: 48, h: 50, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 1 },
     { type: "gift",      w: 50, h: 52, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 2 },

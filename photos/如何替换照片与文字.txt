@@ -11,8 +11,8 @@
      - haaland.jpg    -> Erling Haaland (#9) 专属卡
      - olise.jpg      -> Michael Olise (#17) 专属卡
 
-  2. 她的美照 / 你们的日常合照：
-     - 1.jpg、2.jpg、3.jpg ... 一直到 10.jpg
+  2. 第二组主题图（可选）：
+     - linabell-2.jpg、twinkle-2.jpg、haaland-2.jpg、olise-2.jpg
 
   💡 贴心说明：
   - 如果你只准备了比如 4 张照片，或者某张还没放进来，完全没关系！没放真实照片的卡槽会自动显示梦幻主题插画，不会出现黑框或裂图。
