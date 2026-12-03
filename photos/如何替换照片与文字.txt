@@ -5,14 +5,22 @@
 一、【怎么放照片？】
 直接把你准备好的照片放进当前这个 `photos` 文件夹里，按下面的名字命名，刷新网页就会自动替换默认插画：
 
-  1. 四大主题彩蛋图：
-     - linabell.jpg   -> 琳娜贝儿专属卡
-     - twinkle.jpg    -> 泡泡玛特星星人专属卡
-     - haaland.jpg    -> Erling Haaland (#9) 专属卡
-     - olise.jpg      -> Michael Olise (#17) 专属卡
+  1. 琳娜贝儿（共 2 张）：
+     - linabell.PNG / linabell-2.PNG
 
-  2. 第二组主题图（可选）：
-     - linabell-2.jpg、twinkle-2.jpg
+  2. 泡泡玛特星星人（共 3 张）：
+     - twinkle.PNG / twinkle-2.PNG / twinkle-3.PNG
+
+  3. Erling Haaland #9（共 3 张，小人 / 球衣 / 树上拍立得各自独立）：
+     - haaland.PNG   -> 点击 Q版冥想 Haaland 小人打开
+     - haaland-2.PNG -> 点击 #9 球衣打开
+     - haaland-3.PNG -> 挂在树上的拍立得相纸
+
+  4. Michael Olise #17（共 3 张，小人 / 球衣 / 树上拍立得各自独立）：
+     - olise.PNG     -> 点击 Q版淡定 Olise 小人打开
+     - olise-2.PNG   -> 点击 #17 球衣打开
+     - olise-3.PNG   -> 挂在树上的拍立得相纸
+     （后缀无论是 .PNG / .png / .jpg / .JPG / .webp 都会自动识别！）
 
   💡 贴心说明：
   - 如果你只准备了比如 4 张照片，或者某张还没放进来，完全没关系！没放真实照片的卡槽会自动显示梦幻主题插画，不会出现黑框或裂图。

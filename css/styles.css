@@ -885,10 +885,12 @@ html, body {
 
 .hero-heading span {
   display: block;
+  white-space: nowrap;
 }
 
 .hero-heading em {
   display: block;
+  white-space: nowrap;
   font-style: italic;
   color: #fbf5f0;
   margin-top: 4px;
@@ -1336,14 +1338,19 @@ html, body {
   }
 
   .hero-heading {
-    font-size: clamp(30px, 8.6vw, 40px);
-    line-height: 1.14;
+    font-size: clamp(28px, 8.2vw, 38px);
+    line-height: 1.15;
     text-shadow: 0 0 24px rgba(255, 224, 198, 0.35);
   }
 
   .hero-heading span,
   .hero-heading em {
-    display: inline;
+    display: block;
+    white-space: nowrap;
+  }
+
+  .hero-heading em {
+    margin-top: 2px;
   }
 
   .hero-sub-en {
@@ -1357,7 +1364,7 @@ html, body {
     padding: 8px 16px;
     font-size: clamp(11.5px, 3.25vw, 14px);
     letter-spacing: 0.04em;
-    white-space: nowrap;
+    white-space: normal;
   }
 
   .goal-banner.is-wish {

@@ -699,8 +699,8 @@
     setText("letter-header", CFG.letterHeader || "BEST WISHES & STARDUST");
     setText("letter-title-prefix", CFG.letterTitle || "Happy Birthday,");
     setText("letter-recipient", name);
-    setText("letter-date", CFG.envelopeDateText || "2026 · 12 · 01");
-    setText("letter-from", "from " + (CFG.senderName || "An Old Friend"));
+    setText("letter-date", CFG.envelopeDateText || "2026 · 12 · 09");
+    setText("letter-from", "from " + (CFG.senderName || "a friend"));
     setText("enter-universe-btn", CFG.enterUniverseBtnText || "✦ 开启你的小宇宙");
 
     const linesBox = document.getElementById("letter-lines");
@@ -715,7 +715,7 @@
 
     setText("top-brand", CFG.topLeftBrand || ("✦ " + name.toUpperCase()));
     setText("top-tagline", CFG.topRightTagline || "A BIRTHDAY WRITTEN IN THE STARS");
-    setText("hero-date", CFG.birthdayDateText || "DECEMBER · SPECIAL EDITION");
+    setText("hero-date", CFG.birthdayDateText || "DECEMBER 9, 2026");
     setText("hero-prefix", CFG.heroTitlePrefix || "Happy Birthday,");
     setText("hero-name", /[.!✨]$/.test(name) ? name : (name + "."));
     setText("hero-sub-en", CFG.heroSubtitleEn || "May your wishes find their stars.");
@@ -909,6 +909,33 @@
 
   let activeCardIndex = 0;
 
+  // 自动兼容 .PNG / .png / .jpg / .JPG / .webp 等不同大小写后缀，避免静态服务器区分大小写导致读不到照片
+  function setImgWithFallback(imgEl, rawPath, fallbackUrl) {
+    if (!rawPath || !rawPath.trim()) {
+      imgEl.onerror = null;
+      imgEl.src = fallbackUrl;
+      return;
+    }
+    const clean = rawPath.trim();
+    const base = clean.replace(/\.[^.\/\\]+$/, "");
+    const candidates = [clean];
+    [".PNG", ".png", ".jpg", ".JPG", ".jpeg", ".JPEG", ".webp"].forEach(function (ext) {
+      const cand = base + ext;
+      if (candidates.indexOf(cand) === -1) candidates.push(cand);
+    });
+    let step = 0;
+    imgEl.onerror = function () {
+      step++;
+      if (step < candidates.length) {
+        imgEl.src = candidates[step];
+      } else {
+        imgEl.onerror = null;
+        imgEl.src = fallbackUrl;
+      }
+    };
+    imgEl.src = candidates[0];
+  }
+
   function populateModalCard(idx) {
     activeCardIndex = (idx + cardsData.length) % cardsData.length;
     const card = cardsData[activeCardIndex];
@@ -917,16 +944,7 @@
     elModalCardInner.classList.remove("is-flipped");
     elModalCaption.textContent = card.caption || "2026 · Special Memory";
     elModalBackContainer.innerHTML = ART.buildPolaroidBackHtml(card);
-
-    if (card.image && card.image.trim() !== "") {
-      elModalPhotoImg.onerror = function () {
-        elModalPhotoImg.onerror = null;
-        elModalPhotoImg.src = fallbackUrl;
-      };
-      elModalPhotoImg.src = card.image;
-    } else {
-      elModalPhotoImg.src = fallbackUrl;
-    }
+    setImgWithFallback(elModalPhotoImg, card.image, fallbackUrl);
   }
 
   function openCardModal(idx) {
@@ -971,7 +989,12 @@
     openCardModal(Math.floor(Math.random() * cardsData.length));
   });
 
-  function findCardIndexByTheme(themeName) {
+  function findCardIndex(cardId, themeName) {
+    if (cardId) {
+      for (let i = 0; i < cardsData.length; i++) {
+        if (cardsData[i].id === cardId) return i;
+      }
+    }
     for (let i = 0; i < cardsData.length; i++) {
       if (cardsData[i].theme === themeName) return i;
     }
@@ -986,6 +1009,7 @@
   const trailParticles = [];
   const shockwaves = [];
   let goalBannerTimer = null;
+  let chibiCardTimer = null;
   let giftWhisperCursor = 0;
 
   const DEFAULT_WHISPERS = {
@@ -999,7 +1023,7 @@
     linabell2: "放大镜认证：新岁快乐与好运翻倍 🔍✨",
     topStar: "闭上眼许个愿吧，星星都听见啦 🌟",
     zen9: "🧘 冥想完毕，送你一记生日帽子戏法 ⚽",
-    cool17: "🤫 一脸淡定比个手势：祝你生日快乐，世界级水准 ⚽",
+    cool17: "🤫 保持淡定，新岁高光才刚开始 ⚽",
     scarfCity: "举起蓝围巾，全场为寿星欢呼 📣",
     scarfBayern: "挥起红围巾：今天你就是主场 🔴⚪",
     ticket: "🎟️ 生日专场已检票，今日全场 MVP 是你！",
@@ -1156,7 +1180,7 @@
   }
 
   // Haaland #9（曼城天蓝三连冲击波+帽子戏法足球星雨）vs Olise #17（拜仁红金丝带雨+五冠金星升空）
-  function triggerJerseyCelebration(player, originX, originY, cardTheme) {
+  function triggerJerseyCelebration(player, originX, originY, cardTheme, cardId) {
     const cx = originX || (viewW * 0.5);
     const cy = originY || (viewH * 0.45);
     MUSIC.playGoalCelebration(player);
@@ -1232,7 +1256,7 @@
     }
 
     setTimeout(function () {
-      openCardModal(findCardIndexByTheme(cardTheme));
+      openCardModal(findCardIndex(cardId, cardTheme));
     }, 520);
   }
 
@@ -1733,17 +1757,17 @@
   //     （顺序决定树上从下到上的螺旋位置，同主题刻意错开避免扎堆）
   const ornamentSpecs = [
     { type: "linabell1",   w: 48, h: 70, themeTarget: "linabell", title: "琳娜贝儿 · 经典紫兰花款" },
-    { type: "zen9",        w: 44, h: 62, themeTarget: "haaland",  whisperStyle: "city",   openCard: true, title: "Haaland · 冥想打坐款" },
+    { type: "zen9",        w: 44, h: 62, themeTarget: "haaland",  cardId: "haaland-chibi",  whisperStyle: "city",   openCard: true, title: "Haaland · 冥想打坐款" },
     { type: "charm1",      w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 斑点小狗款" },
-    { type: "jersey17",    w: 52, h: 66, themeTarget: "olise",    celebrate: "olise",   title: "FC Bayern #17 · Olise" },
+    { type: "jersey17",    w: 52, h: 66, themeTarget: "olise",    cardId: "olise-jersey",   celebrate: "olise",   title: "FC Bayern #17 · Olise" },
     { type: "scarfCity",   w: 38, h: 62, themeTarget: "haaland",  whisperStyle: "city",   title: "曼城天蓝围巾" },
     { type: "charm2",      w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 蓝莓小相机款" },
     { type: "ticket",      w: 38, h: 62, themeTarget: "random",   whisperStyle: "ticket", title: "生日专场球票" },
     { type: "charm3",      w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 卷发星星毯款" },
-    { type: "cool17",      w: 34, h: 70, themeTarget: "olise",    whisperStyle: "bayern", openCard: true, title: "Olise · 招牌淡定庆祝款" },
+    { type: "cool17",      w: 34, h: 70, themeTarget: "olise",    cardId: "olise-chibi",    whisperStyle: "bayern", openCard: true, title: "Olise · 招牌淡定庆祝款" },
     { type: "linabell2",   w: 44, h: 70, themeTarget: "linabell", title: "琳娜贝儿 · 侦探斗篷款" },
     { type: "charm4",      w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 小黄鸭欢呼款" },
-    { type: "jersey9",     w: 52, h: 66, themeTarget: "haaland",  celebrate: "haaland", title: "Man City #9 · Haaland" },
+    { type: "jersey9",     w: 52, h: 66, themeTarget: "haaland",  cardId: "haaland-jersey", celebrate: "haaland", title: "Man City #9 · Haaland" },
     { type: "scarfBayern", w: 38, h: 62, themeTarget: "olise",    whisperStyle: "bayern", title: "拜仁红白围巾" },
     { type: "charm5",    w: 45, h: 55, themeTarget: "twinkle",  title: "星星人 · 太阳花贺卡款" },
     { type: "charm6",    w: 43, h: 55, themeTarget: "twinkle",  title: "星星人 · 红草莓款" },
@@ -1815,8 +1839,8 @@
         itemObj.bounceStartMs = performance.now();
 
         if (spec.celebrate) {
-          // 唯独两件球衣 (#9 Haaland / #17 Olise) 保留专属进球庆典并弹出球星纪念卡！
-          triggerJerseyCelebration(spec.celebrate, ox, oy, spec.themeTarget);
+          // 两件球衣 (#9 Haaland / #17 Olise) 保留专属进球庆典并弹出球衣专属拍立得卡！
+          triggerJerseyCelebration(spec.celebrate, ox, oy, spec.themeTarget, spec.cardId);
         } else if (spec.type === "linabell1" || spec.type === "linabell2") {
           MUSIC.playCharmBounce("linabell");
           spawnCharmSparks(ox, oy, "linabell");
@@ -1826,14 +1850,19 @@
           spawnCharmSparks(ox, oy, "gift");
           spawnCharmWhisper(ox, oy - 14, getCharmWhisperText("gift"), "gift");
         } else if (spec.openCard) {
-          // 点击 Q 版 Haaland / Olise 小人物：绽放本队星芒 + 顶部弹出趣味台词 + 打开对应球星拍立得
+          // 点击 Q 版 Haaland / Olise 小人物：先 Q 弹跳完 (700ms) + 绽放本队星芒 + 顶部台词，落地后再弹出小人专属拍立得！
+          MUSIC.playCharmBounce(spec.whisperStyle);
           spawnCharmSparks(ox, oy, spec.whisperStyle);
           showGoalBanner(
             getCharmWhisperText(spec.type),
             spec.themeTarget === "haaland" ? "is-haaland" : "is-olise",
-            2600
+            3000
           );
-          openCardModal(findCardIndexByTheme(spec.themeTarget));
+          if (chibiCardTimer) clearTimeout(chibiCardTimer);
+          chibiCardTimer = setTimeout(function () {
+            chibiCardTimer = null;
+            openCardModal(findCardIndex(spec.cardId, spec.themeTarget));
+          }, 740);
         } else if (spec.whisperStyle) {
           // 冥想 Haaland / 曼城围巾 = 天蓝星芒；淡定 Olise / 拜仁围巾 = 正红星芒；生日球票 = 金色彩纸
           MUSIC.playCharmBounce(spec.whisperStyle);
@@ -1849,8 +1878,17 @@
     billboards.push(itemObj);
   });
 
-  // 6.3 暖调胶片质感拍立得相纸挂件（严格控制三维高度，手机竖屏绝不穿过顶层蜡烛与树顶星！）
-  cardsData.forEach(function (card, idx) {
+  // 6.3 暖调胶片质感拍立得相纸挂件（hideOnTree 的球衣/小人专属卡不重复挂上树，树上保持清爽）
+  const treePolaroids = [];
+  cardsData.forEach(function (card, cardIdx) {
+    if (!card.hideOnTree) {
+      treePolaroids.push({ card: card, cardIdx: cardIdx });
+    }
+  });
+
+  treePolaroids.forEach(function (entry, idx) {
+    const card = entry.card;
+    const modalIdx = entry.cardIdx;
     const el = document.createElement("div");
     el.className = "bb-item bb-polaroid";
 
@@ -1858,16 +1896,8 @@
     photoBox.className = "bb-polaroid-photo";
 
     const img = document.createElement("img");
-    const fallback = ART.getPlaceholderPhotoUrl(card.theme || "memory", idx);
-    if (card.image && card.image.trim() !== "") {
-      img.onerror = function () {
-        img.onerror = null;
-        img.src = fallback;
-      };
-      img.src = card.image;
-    } else {
-      img.src = fallback;
-    }
+    const fallback = ART.getPlaceholderPhotoUrl(card.theme || "memory", modalIdx);
+    setImgWithFallback(img, card.image, fallback);
     img.alt = card.caption || "Memory";
 
     const magBadge = document.createElement("span");
@@ -1879,7 +1909,7 @@
     el.appendChild(photoBox);
     bbLayer.appendChild(el);
 
-    const total = cardsData.length;
+    const total = Math.max(1, treePolaroids.length);
     const f = (idx + 0.5) / total;
 
     // 树上黄金角螺旋分布（上限 <= 0.96，留出树尖纯净空间）
@@ -1927,7 +1957,7 @@
       cake: [cx, cy, cz],
       galaxy: [gx, gy, gz],
       onClick: function () {
-        openCardModal(idx);
+        openCardModal(modalIdx);
       }
     });
   });
