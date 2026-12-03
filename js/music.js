@@ -11,10 +11,13 @@
 
 window.MusicBox = (function () {
   let ctx = null;
+  let masterGain = null;
   let dryGain = null;
   let wetGain = null;
   let convolver = null;
   let isPlaying = false;
+  let isMuted = false;
+  let suspendTimer = null;
   let loopTimer = null;
   let activeNodes = [];
   let htmlAudio = null;
@@ -95,6 +98,10 @@ window.MusicBox = (function () {
 
       const cfgVol = (window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 0.65;
 
+      masterGain = ctx.createGain();
+      masterGain.gain.value = 1.0;
+      masterGain.connect(ctx.destination);
+
       dryGain = ctx.createGain();
       dryGain.gain.value = cfgVol * 0.52;
 
@@ -104,9 +111,9 @@ window.MusicBox = (function () {
       convolver = ctx.createConvolver();
       convolver.buffer = createVelvetReverbImpulse(ctx, 1.45);
 
-      dryGain.connect(ctx.destination);
+      dryGain.connect(masterGain);
       convolver.connect(wetGain);
-      wetGain.connect(ctx.destination);
+      wetGain.connect(masterGain);
     }
     if (ctx.state === "suspended") {
       ctx.resume();
@@ -167,6 +174,7 @@ window.MusicBox = (function () {
       gPin.connect(dryGain);
       oscPin.start(startTime);
       oscPin.stop(startTime + 0.038);
+      activeNodes.push(oscPin);
     }
 
     activeNodes.push(oscMain, oscOct);
@@ -181,7 +189,7 @@ window.MusicBox = (function () {
 
   function scheduleSongIteration() {
     if (!isPlaying || !ctx) return;
-    activeNodes = [];
+    clearScheduledNodes();
     const baseTime = ctx.currentTime + 0.06;
 
     SCORE.forEach(function (item) {
@@ -196,6 +204,7 @@ window.MusicBox = (function () {
 
   // 火漆开启 / 卡片翻面的清脆水晶星尘音
   function playSparkleChime() {
+    if (isMuted) return;
     const c = ensureContext();
     if (!c) return;
     const now = c.currentTime + 0.01;
@@ -206,6 +215,7 @@ window.MusicBox = (function () {
 
   // 戳一戳星星人 / 琳娜贝儿 / 丝带礼盒的 Q 弹俏皮八音盒跳跳音
   function playCharmBounce(style) {
+    if (isMuted) return;
     const c = ensureContext();
     if (!c) return;
     const now = c.currentTime + 0.008;
@@ -228,6 +238,7 @@ window.MusicBox = (function () {
 
   // 吹灭蜡烛许愿成真的梦幻水晶竖琴八音盒上行琶音
   function playWishGranted() {
+    if (isMuted) return;
     const c = ensureContext();
     if (!c) return;
     const now = c.currentTime + 0.02;
@@ -240,6 +251,7 @@ window.MusicBox = (function () {
   let fwNoiseBuf = null;
   // 远处迪士尼城堡夜空烟花柔和绽放声（低通丝绒气音 + 仙女尘微闪泛音，绝不刺耳喧宾夺主）
   function playFireworkBloom(variant) {
+    if (isMuted) return;
     const c = ensureContext();
     if (!c) return;
     const now = c.currentTime + 0.01;
@@ -282,6 +294,7 @@ window.MusicBox = (function () {
 
   // Haaland #9 vs Olise #17 两套截然不同的专属庆祝音效
   function playGoalCelebration(player) {
+    if (isMuted) return;
     const c = ensureContext();
     if (!c) return;
     const now = c.currentTime + 0.01;
@@ -306,6 +319,11 @@ window.MusicBox = (function () {
   }
 
   function start() {
+    isMuted = false;
+    if (suspendTimer) {
+      clearTimeout(suspendTimer);
+      suspendTimer = null;
+    }
     const customMp3 = window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.customMp3Path;
     if (customMp3 && customMp3.trim() !== "") {
       if (!htmlAudio) {
@@ -320,6 +338,10 @@ window.MusicBox = (function () {
 
     const c = ensureContext();
     if (!c) return false;
+    if (masterGain) {
+      masterGain.gain.cancelScheduledValues(c.currentTime);
+      masterGain.gain.setValueAtTime(1.0, c.currentTime);
+    }
     if (isPlaying) return true;
     isPlaying = true;
     clearTimeout(loopTimer);
@@ -327,10 +349,24 @@ window.MusicBox = (function () {
     return true;
   }
 
-  function stop() {
+  function stop(muteAll) {
     isPlaying = false;
+    if (muteAll) isMuted = true;
     clearTimeout(loopTimer);
     clearScheduledNodes();
+    if (ctx && masterGain && muteAll) {
+      const now = ctx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setValueAtTime(masterGain.gain.value, now);
+      masterGain.gain.linearRampToValueAtTime(0.0, now + 0.025);
+      if (suspendTimer) clearTimeout(suspendTimer);
+      suspendTimer = setTimeout(function () {
+        suspendTimer = null;
+        if (isMuted && ctx && ctx.state === "running") {
+          ctx.suspend().catch(function () {});
+        }
+      }, 45);
+    }
     if (htmlAudio) {
       htmlAudio.pause();
     }
@@ -338,7 +374,7 @@ window.MusicBox = (function () {
 
   function toggle() {
     if (isPlaying) {
-      stop();
+      stop(true);
       return false;
     } else {
       start();
