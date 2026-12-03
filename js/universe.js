@@ -1733,14 +1733,14 @@
   //     （顺序决定树上从下到上的螺旋位置，同主题刻意错开避免扎堆）
   const ornamentSpecs = [
     { type: "linabell1",   w: 48, h: 70, themeTarget: "linabell", title: "琳娜贝儿 · 经典紫兰花款" },
-    { type: "zen9",        w: 44, h: 62, themeTarget: "haaland",  whisperStyle: "city",   title: "Haaland · 冥想打坐款" },
+    { type: "zen9",        w: 44, h: 62, themeTarget: "haaland",  whisperStyle: "city",   openCard: true, title: "Haaland · 冥想打坐款" },
     { type: "charm1",      w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 斑点小狗款" },
     { type: "jersey17",    w: 52, h: 66, themeTarget: "olise",    celebrate: "olise",   title: "FC Bayern #17 · Olise" },
     { type: "scarfCity",   w: 38, h: 62, themeTarget: "haaland",  whisperStyle: "city",   title: "曼城天蓝围巾" },
     { type: "charm2",      w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 蓝莓小相机款" },
     { type: "ticket",      w: 38, h: 62, themeTarget: "random",   whisperStyle: "ticket", title: "生日专场球票" },
     { type: "charm3",      w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 卷发星星毯款" },
-    { type: "cool17",      w: 34, h: 70, themeTarget: "olise",    whisperStyle: "bayern", title: "Olise · 招牌淡定庆祝款" },
+    { type: "cool17",      w: 34, h: 70, themeTarget: "olise",    whisperStyle: "bayern", openCard: true, title: "Olise · 招牌淡定庆祝款" },
     { type: "linabell2",   w: 44, h: 70, themeTarget: "linabell", title: "琳娜贝儿 · 侦探斗篷款" },
     { type: "charm4",      w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 小黄鸭欢呼款" },
     { type: "jersey9",     w: 52, h: 66, themeTarget: "haaland",  celebrate: "haaland", title: "Man City #9 · Haaland" },
@@ -1825,6 +1825,15 @@
           MUSIC.playCharmBounce("gift");
           spawnCharmSparks(ox, oy, "gift");
           spawnCharmWhisper(ox, oy - 14, getCharmWhisperText("gift"), "gift");
+        } else if (spec.openCard) {
+          // 点击 Q 版 Haaland / Olise 小人物：绽放本队星芒 + 顶部弹出趣味台词 + 打开对应球星拍立得
+          spawnCharmSparks(ox, oy, spec.whisperStyle);
+          showGoalBanner(
+            getCharmWhisperText(spec.type),
+            spec.themeTarget === "haaland" ? "is-haaland" : "is-olise",
+            2600
+          );
+          openCardModal(findCardIndexByTheme(spec.themeTarget));
         } else if (spec.whisperStyle) {
           // 冥想 Haaland / 曼城围巾 = 天蓝星芒；淡定 Olise / 拜仁围巾 = 正红星芒；生日球票 = 金色彩纸
           MUSIC.playCharmBounce(spec.whisperStyle);

@@ -143,7 +143,7 @@ window.BIRTHDAY_CONFIG = {
       backFooter: "FC BAYERN 26/27 · OLISE #17"
     },
 
-    // ---- 第二组主题卡（照片命名为 linabell-2.jpg / twinkle-2.jpg / haaland-2.jpg / olise-2.jpg） ----
+    // ---- 第二组主题卡（照片命名为 linabell-2.jpg / twinkle-2.jpg） ----
     {
       theme: "linabell",
       image: "photos/linabell-2.jpg",
@@ -157,20 +157,6 @@ window.BIRTHDAY_CONFIG = {
       caption: "Make A Wish 🕯️",
       backText: "闭上眼睛许个愿吧，树顶和蛋糕上的星星人都会帮你记住这个愿望 🌟",
       backFooter: "WISH GRANTED"
-    },
-    {
-      theme: "haaland",
-      image: "photos/haaland-2.jpg",
-      caption: "Haaland · Hat-trick 🎩",
-      backText: "愿你新的一岁像哈兰德在禁区里一样：机会一来，稳稳拿下 ⚽🔥",
-      backFooter: "MAN CITY · GOAL MACHINE"
-    },
-    {
-      theme: "olise",
-      image: "photos/olise-2.jpg",
-      caption: "Olise · Left Foot Magic 🪄",
-      backText: "愿你新的一岁像奥利塞的左脚一样，轻轻一扣，就有好事发生 ⚽✨",
-      backFooter: "FC BAYERN · LEFT FOOT MAGIC"
     }
   ]
 };
