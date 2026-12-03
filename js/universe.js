@@ -913,11 +913,12 @@
   // 自动兼容 .PNG / .png / .jpg / .JPG / .webp 等不同大小写后缀，并缓存成功解析的真实地址
   function buildImageCandidates(rawPath) {
     if (!rawPath || !rawPath.trim()) return [];
-    const clean = rawPath.trim();
+    const clean = rawPath.trim().split("?")[0];
     const base = clean.replace(/\.[^.\/\\]+$/, "");
-    const candidates = [clean];
+    const ver = CFG.photoVersion ? ("?v=" + encodeURIComponent(CFG.photoVersion)) : "";
+    const candidates = [clean + ver];
     [".PNG", ".png", ".jpg", ".JPG", ".jpeg", ".JPEG", ".webp"].forEach(function (ext) {
-      const cand = base + ext;
+      const cand = base + ext + ver;
       if (candidates.indexOf(cand) === -1) candidates.push(cand);
     });
     return candidates;

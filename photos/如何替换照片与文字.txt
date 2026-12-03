@@ -5,8 +5,8 @@
 一、【怎么放照片？】
 直接把你准备好的照片放进当前这个 `photos` 文件夹里，按下面的名字命名，刷新网页就会自动替换默认插画：
 
-  1. 琳娜贝儿（共 2 张）：
-     - linabell.PNG / linabell-2.PNG
+  1. 琳娜贝儿（共 3 张）：
+     - linabell.PNG / linabell-2.PNG / linabell-3.PNG
 
   2. 泡泡玛特星星人（共 3 张）：
      - twinkle.PNG / twinkle-2.PNG / twinkle-3.PNG

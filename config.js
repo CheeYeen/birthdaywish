@@ -16,6 +16,7 @@ window.BIRTHDAY_CONFIG = {
   birthdayDateText: "DECEMBER 9, 2026",   // 主标题上方的小字日期（例如 "NOVEMBER 24, 2026"）
   envelopeDateText: "2026 · 12 · 09",     // 信封与信纸上的日期
   senderName: "a friend",                 // 信封落款人（显示为 "from ___"，可改成你的名字）
+  photoVersion: "20261203l",              // 每次替换同名照片后改一下这里的字符，手机就无需手动清缓存！
 
   // ======================== 2. 开场火漆信封与信件内容 ========================
   envelopeTopHint: "A LITTLE MAGIC, SEALED FOR YOU",
@@ -109,8 +110,8 @@ window.BIRTHDAY_CONFIG = {
    * - "olise"    : 奥利塞款（拜仁 26/27 正红暗竖纹白边 #17 独立绶带）
    */
   cards: [
-    // ==================== A. 挂在树上/蛋糕上的 7 张拍立得相纸 ====================
-    // （琳娜贝儿 ×2 + 星星人 ×3 + Haaland 拍立得 ×1 + Olise 拍立得 ×1）
+    // ==================== A. 挂在树上/蛋糕上的 8 张拍立得相纸 ====================
+    // （琳娜贝儿 ×3 + 星星人 ×3 + Haaland 拍立得 ×1 + Olise 拍立得 ×1）
     {
       id: "linabell-main",
       theme: "linabell",
@@ -166,6 +167,14 @@ window.BIRTHDAY_CONFIG = {
       caption: "Little Starlight 🌟",
       backText: "把一整袋闪闪发光的好运装进新的一岁，愿每天都有小惊喜降临 ⭐✨",
       backFooter: "TWINKLE · GOOD LUCK"
+    },
+    {
+      id: "linabell-3",
+      theme: "linabell",
+      image: "photos/linabell-3.PNG",
+      caption: "Fluffy Wonder 🌸",
+      backText: "摇摇蓬松大尾巴，把新的一岁所有的开心与奇遇都搜集齐 🦊🌸✨",
+      backFooter: "LINABELL · WONDERLAND"
     },
 
     // ==================== B. 点击小人物 / 球衣触发的 4 张专属卡（不重复挂在树上） ====================
