@@ -202,6 +202,11 @@ window.UniverseArt = (function () {
       linabell2: "assets/linabell-2.png",
       jersey9: "assets/jersey-city-9.png",
       jersey17: "assets/jersey-bayern-17.png",
+      zen9: "assets/orn-haaland-zen.png",
+      cool17: "assets/orn-olise-cool.png",
+      scarfCity: "assets/orn-city-scarf.png",
+      scarfBayern: "assets/orn-bayern-scarf.png",
+      ticket: "assets/orn-birthday-ticket.png",
       gift: "assets/orn-gift.png"
     };
     return map[kind] || "assets/orn-gift.png";
@@ -375,36 +380,46 @@ window.UniverseArt = (function () {
     }
 
     if (theme === "haaland" || theme === "olise" || theme === "football") {
-      const cPrimary = theme === "haaland" ? "ribbon-is-primary" : "";
-      const bPrimary = theme === "olise" ? "ribbon-is-primary" : "";
+      // 每位球员只用自己球队的配色：Haaland = 曼城天蓝 #9；Olise = 拜仁正红 #17
+      const isCity = theme !== "olise";
+      const pal = isCity
+        ? {
+            outer: "#9cc6e8", inner: "#c6e0f4",
+            ribbonCls: "ribbon-city-2627", num: "#9",
+            numStyle: "color:#173f66;text-shadow:0 1px 0 rgba(255,255,255,0.9);",
+            stars: "#6cabdd", accent: "#1c3f6e", ballFill: "#eaf4fc",
+            quote: "#22384f", footer: "#4a7fae"
+          }
+        : {
+            outer: "#e4a0aa", inner: "#f0c8ce",
+            ribbonCls: "ribbon-bayern-2627", num: "#17",
+            numStyle: "color:#ffffff;text-shadow:0 1px 1px rgba(90,0,16,0.35);",
+            stars: "#dc052d", accent: "#b0021f", ballFill: "#fff0f2",
+            quote: "#4a1f28", footer: "#b4243c"
+          };
       return `
-        <div class="v1-outer-frame" style="border: 1.5px solid #d6b778;">
-          <div class="v1-inner-frame" style="border: 1px solid #e5cf9f;">
+        <div class="v1-outer-frame" style="border: 1.5px solid ${pal.outer};">
+          <div class="v1-inner-frame" style="border: 1px solid ${pal.inner};">
             <div class="v1-ribbon-wrap">
-              <div class="v1-ribbon ribbon-city-2627 ${cPrimary}">
+              <div class="v1-ribbon ${pal.ribbonCls} ribbon-is-solo">
                 <div class="v1-ribbon-inner" style="border: 1.2px solid #ffffff;">
-                  <span class="serif-font" style="font-weight:700;font-size:16px;color:#173f66;text-shadow:0 1px 0 rgba(255,255,255,0.9);">#9</span>
-                </div>
-              </div>
-              <div class="v1-ribbon ribbon-bayern-2627 ${bPrimary}">
-                <div class="v1-ribbon-inner" style="border: 1.2px solid #ffffff;">
-                  <span class="serif-font" style="font-weight:700;font-size:16px;color:#ffffff;">#17</span>
+                  <span class="serif-font" style="font-weight:700;font-size:18px;${pal.numStyle}">${pal.num}</span>
                 </div>
               </div>
             </div>
             <div style="display:flex;flex-direction:column;align-items:center;margin-top:4px;">
-              <span style="font-size:10px;letter-spacing:3px;color:#d4a74a;margin-bottom:3px;">★★★★★</span>
-              <div style="display:flex;align-items:center;gap:6px;color:#c99b3b;">
+              <span style="font-size:10px;letter-spacing:3px;color:${pal.stars};margin-bottom:3px;">★★★★★</span>
+              <div style="display:flex;align-items:center;gap:6px;color:${pal.stars};">
                 <span style="font-size:11px;">★</span>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="9.5" stroke="#c99b3b" stroke-width="1.6" fill="#fdf6e2"/>
-                  <polygon points="12,7.5 15.2,9.8 14,13.6 10,13.6 8.8,9.8" fill="#c99b3b"/>
+                  <circle cx="12" cy="12" r="9.5" stroke="${pal.accent}" stroke-width="1.6" fill="${pal.ballFill}"/>
+                  <polygon points="12,7.5 15.2,9.8 14,13.6 10,13.6 8.8,9.8" fill="${pal.accent}"/>
                 </svg>
                 <span style="font-size:11px;">★</span>
               </div>
             </div>
-            <p class="v1-back-quote">“${escapeHtml(quote)}”</p>
-            <span class="v1-back-footer">${escapeHtml(footer)}</span>
+            <p class="v1-back-quote" style="color:${pal.quote};">“${escapeHtml(quote)}”</p>
+            <span class="v1-back-footer" style="color:${pal.footer};">${escapeHtml(footer)}</span>
           </div>
         </div>`;
     }

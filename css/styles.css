@@ -557,6 +557,24 @@ html, body {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), 0 0 18px rgba(250, 178, 152, 0.38);
 }
 
+.charm-whisper.is-city {
+  color: #eef7ff;
+  border: 1px solid rgba(140, 196, 240, 0.66);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), 0 0 20px rgba(108, 171, 221, 0.45);
+}
+
+.charm-whisper.is-bayern {
+  color: #fff0f2;
+  border: 1px solid rgba(240, 90, 115, 0.66);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), 0 0 20px rgba(220, 5, 45, 0.42);
+}
+
+.charm-whisper.is-ticket {
+  color: #fff7e2;
+  border: 1px solid rgba(240, 206, 128, 0.66);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), 0 0 18px rgba(244, 210, 122, 0.4);
+}
+
 @keyframes whisperFloatFade {
   0% {
     opacity: 0;
@@ -1249,6 +1267,12 @@ html, body {
 
 .ribbon-is-primary {
   height: 72px;
+}
+
+/* 单队独立绶带：Haaland 只挂曼城蓝 #9，Olise 只挂拜仁红 #17 */
+.ribbon-is-solo {
+  width: 58px;
+  height: 74px;
 }
 
 .v1-back-quote {

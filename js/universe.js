@@ -998,6 +998,11 @@
     linabell1: "小侦探发现：今天的主角在这里 🌸🎉",
     linabell2: "放大镜认证：新岁快乐与好运翻倍 🔍✨",
     topStar: "闭上眼许个愿吧，星星都听见啦 🌟",
+    zen9: "🧘 冥想完毕，送你一记生日帽子戏法 ⚽",
+    cool17: "🤫 一脸淡定比个手势：祝你生日快乐，世界级水准 ⚽",
+    scarfCity: "举起蓝围巾，全场为寿星欢呼 📣",
+    scarfBayern: "挥起红围巾：今天你就是主场 🔴⚪",
+    ticket: "🎟️ 生日专场已检票，今日全场 MVP 是你！",
     gifts: [
       "拆开一份新岁暴富与开心 🎁✨",
       "好运正在派送中，请寿星签收 🎀",
@@ -1037,8 +1042,41 @@
     }, 1620);
   }
 
-  // 玩偶与礼盒专属轻火花（星星人=璀璨金星芒；琳娜贝儿=樱花粉爱心与花瓣；礼盒=粉金礼花彩带）
+  // 玩偶与礼盒专属轻火花（星星人=璀璨金星芒；琳娜贝儿=樱花粉爱心与花瓣；礼盒=粉金礼花彩带；
+  // 曼城=天蓝白星芒；拜仁=正红白星芒；球票=香槟金彩纸）
+  const TEAM_SPARK_PALETTES = {
+    city:   { ring: "#9fd2ff", cols: ["#6cabdd", "#b8dcff", "#ffffff", "#dff0ff", "#1c3f6e"] },
+    bayern: { ring: "#ff8a9c", cols: ["#dc052d", "#ff5a75", "#ffffff", "#ffd2d9", "#f2c86b"] },
+    ticket: { ring: "#ffe2a0", cols: ["#f4d27a", "#fff3cf", "#ffffff", "#e8b45a", "#ffd9a0"] }
+  };
+
   function spawnCharmSparks(x, y, style) {
+    if (TEAM_SPARK_PALETTES[style]) {
+      const pal = TEAM_SPARK_PALETTES[style];
+      shockwaves.push({ x: x, y: y, r: 8, maxR: 60, color: pal.ring, alpha: 0.7 });
+      for (let i = 0; i < 30; i++) {
+        const ang = (Math.PI * 2 * i) / 30 + Math.random() * 0.26;
+        const spd = 1.6 + Math.random() * 4.2;
+        const kind = style === "ticket"
+          ? (i % 3 === 0 ? "ribbon" : (i % 3 === 1 ? "gold5star" : "dot"))
+          : (i % 4 === 0 ? "gold5star" : (i % 2 === 0 ? "star" : "dot"));
+        trailParticles.push({
+          kind: kind,
+          x: x,
+          y: y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.15,
+          gravity: style === "ticket" ? 0.05 : 0.028,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.2,
+          size: kind === "gold5star" ? (6.0 + Math.random() * 2.6) : (kind === "ribbon" ? (5.0 + Math.random() * 3.0) : (2.6 + Math.random() * 3.0)),
+          color: pal.cols[i % pal.cols.length],
+          alpha: 1.0,
+          decay: 0.015 + Math.random() * 0.010
+        });
+      }
+      return;
+    }
     if (style === "linabell") {
       shockwaves.push({ x: x, y: y, r: 8, maxR: 58, color: "#ffa2c8", alpha: 0.68 });
       const cols = ["#ff85b3", "#ffb3cf", "#e59ef0", "#fff0f6", "#ffd996"];
@@ -1156,7 +1194,7 @@
         }, delayMs);
       });
     } else {
-      showGoalBanner("⌚ WORLD CLASS · OLISE #17 ★★★★★", "is-olise");
+      showGoalBanner("🤫 WORLD CLASS · OLISE #17 ★★★★★", "is-olise");
       // 拜仁经典五颗大金星优雅弧线升空
       for (let s = 0; s < 5; s++) {
         const sx = viewW * 0.5 + (s - 2) * Math.min(56, viewW * 0.11);
@@ -1691,26 +1729,30 @@
     billboards.push(cItem);
   });
 
-  // 6.2 精选高清 3D 挂饰：2 只正版毛绒琳娜贝儿 + 26/27 曼城9号与拜仁17号球衣 + 6 只毛绒星星人 + 5 只高清底层丝带礼盒
+  // 6.2 精选高清 3D 挂饰：琳娜贝儿 ×2 + 球衣 ×2 + Q版冥想 Haaland + Q版淡定 Olise + 曼城/拜仁围巾 + 生日球票 + 星星人 ×6 + 底层礼盒 ×2
+  //     （顺序决定树上从下到上的螺旋位置，同主题刻意错开避免扎堆）
   const ornamentSpecs = [
-    { type: "linabell1", w: 48, h: 70, themeTarget: "linabell", title: "琳娜贝儿 · 经典紫兰花款" },
-    { type: "linabell2", w: 44, h: 70, themeTarget: "linabell", title: "琳娜贝儿 · 侦探斗篷款" },
-    { type: "jersey9",   w: 52, h: 66, themeTarget: "haaland",  celebrate: "haaland", title: "Man City #9 · Haaland" },
-    { type: "jersey17",  w: 52, h: 66, themeTarget: "olise",    celebrate: "olise",   title: "FC Bayern #17 · Olise" },
-    { type: "charm1",    w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 斑点小狗款" },
-    { type: "charm2",    w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 蓝莓小相机款" },
-    { type: "charm3",    w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 卷发星星毯款" },
-    { type: "charm4",    w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 小黄鸭欢呼款" },
+    { type: "linabell1",   w: 48, h: 70, themeTarget: "linabell", title: "琳娜贝儿 · 经典紫兰花款" },
+    { type: "zen9",        w: 44, h: 62, themeTarget: "haaland",  whisperStyle: "city",   title: "Haaland · 冥想打坐款" },
+    { type: "charm1",      w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 斑点小狗款" },
+    { type: "jersey17",    w: 52, h: 66, themeTarget: "olise",    celebrate: "olise",   title: "FC Bayern #17 · Olise" },
+    { type: "scarfCity",   w: 38, h: 62, themeTarget: "haaland",  whisperStyle: "city",   title: "曼城天蓝围巾" },
+    { type: "charm2",      w: 44, h: 56, themeTarget: "twinkle",  title: "星星人 · 蓝莓小相机款" },
+    { type: "ticket",      w: 38, h: 62, themeTarget: "random",   whisperStyle: "ticket", title: "生日专场球票" },
+    { type: "charm3",      w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 卷发星星毯款" },
+    { type: "cool17",      w: 34, h: 70, themeTarget: "olise",    whisperStyle: "bayern", title: "Olise · 招牌淡定庆祝款" },
+    { type: "linabell2",   w: 44, h: 70, themeTarget: "linabell", title: "琳娜贝儿 · 侦探斗篷款" },
+    { type: "charm4",      w: 44, h: 55, themeTarget: "twinkle",  title: "星星人 · 小黄鸭欢呼款" },
+    { type: "jersey9",     w: 52, h: 66, themeTarget: "haaland",  celebrate: "haaland", title: "Man City #9 · Haaland" },
+    { type: "scarfBayern", w: 38, h: 62, themeTarget: "olise",    whisperStyle: "bayern", title: "拜仁红白围巾" },
     { type: "charm5",    w: 45, h: 55, themeTarget: "twinkle",  title: "星星人 · 太阳花贺卡款" },
     { type: "charm6",    w: 43, h: 55, themeTarget: "twinkle",  title: "星星人 · 红草莓款" },
     { type: "gift",      w: 50, h: 52, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 0 },
-    { type: "gift",      w: 48, h: 50, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 1 },
-    { type: "gift",      w: 50, h: 52, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 2 },
-    { type: "gift",      w: 48, h: 50, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 3 },
-    { type: "gift",      w: 50, h: 52, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 4 }
+    { type: "gift",      w: 48, h: 50, themeTarget: "random",   title: "丝带惊喜礼盒", giftIdx: 1 }
   ];
 
   const hangingCount = ornamentSpecs.filter(function (s) { return s.type !== "gift"; }).length;
+  const giftCount = Math.max(1, ornamentSpecs.length - hangingCount);
 
   ornamentSpecs.forEach(function (spec, idx) {
     const el = document.createElement("div");
@@ -1725,7 +1767,7 @@
     let tx, ty, tz, cx, cy, cz;
     if (spec.type === "gift") {
       // 树与蛋糕底盘同心对齐，礼盒稳稳围在底盘星环上
-      const gAng = (spec.giftIdx / 5) * Math.PI * 2 + 0.35;
+      const gAng = (spec.giftIdx / giftCount) * Math.PI * 2 + 0.35;
       const rFloor = 1.52 + (spec.giftIdx % 2) * 0.14;
       tx = Math.cos(gAng) * rFloor;
       ty = -1.50;
@@ -1783,6 +1825,11 @@
           MUSIC.playCharmBounce("gift");
           spawnCharmSparks(ox, oy, "gift");
           spawnCharmWhisper(ox, oy - 14, getCharmWhisperText("gift"), "gift");
+        } else if (spec.whisperStyle) {
+          // 冥想 Haaland / 曼城围巾 = 天蓝星芒；淡定 Olise / 拜仁围巾 = 正红星芒；生日球票 = 金色彩纸
+          MUSIC.playCharmBounce(spec.whisperStyle);
+          spawnCharmSparks(ox, oy, spec.whisperStyle);
+          spawnCharmWhisper(ox, oy - 14, getCharmWhisperText(spec.type), spec.whisperStyle);
         } else {
           MUSIC.playCharmBounce("twinkle");
           spawnCharmSparks(ox, oy, "twinkle");
