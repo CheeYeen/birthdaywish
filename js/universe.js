@@ -908,14 +908,11 @@
   const elModalNext = document.getElementById("modal-next");
 
   let activeCardIndex = 0;
+  let modalLoadSeq = 0;
 
-  // 自动兼容 .PNG / .png / .jpg / .JPG / .webp 等不同大小写后缀，避免静态服务器区分大小写导致读不到照片
-  function setImgWithFallback(imgEl, rawPath, fallbackUrl) {
-    if (!rawPath || !rawPath.trim()) {
-      imgEl.onerror = null;
-      imgEl.src = fallbackUrl;
-      return;
-    }
+  // 自动兼容 .PNG / .png / .jpg / .JPG / .webp 等不同大小写后缀，并缓存成功解析的真实地址
+  function buildImageCandidates(rawPath) {
+    if (!rawPath || !rawPath.trim()) return [];
     const clean = rawPath.trim();
     const base = clean.replace(/\.[^.\/\\]+$/, "");
     const candidates = [clean];
@@ -923,28 +920,88 @@
       const cand = base + ext;
       if (candidates.indexOf(cand) === -1) candidates.push(cand);
     });
+    return candidates;
+  }
+
+  function setImgWithFallback(imgEl, rawPath, fallbackUrl, cardObj, onReady) {
+    if (cardObj && cardObj._resolvedSrc) {
+      imgEl.onload = onReady || null;
+      imgEl.onerror = null;
+      imgEl.src = cardObj._resolvedSrc;
+      if (imgEl.complete && onReady) onReady();
+      return;
+    }
+    const candidates = buildImageCandidates(rawPath);
+    if (candidates.length === 0) {
+      if (cardObj) cardObj._resolvedSrc = fallbackUrl;
+      imgEl.onload = onReady || null;
+      imgEl.onerror = null;
+      imgEl.src = fallbackUrl;
+      if (imgEl.complete && onReady) onReady();
+      return;
+    }
     let step = 0;
+    imgEl.onload = function () {
+      if (cardObj) cardObj._resolvedSrc = imgEl.src;
+      if (onReady) onReady();
+    };
     imgEl.onerror = function () {
       step++;
       if (step < candidates.length) {
         imgEl.src = candidates[step];
       } else {
         imgEl.onerror = null;
+        if (cardObj) cardObj._resolvedSrc = fallbackUrl;
         imgEl.src = fallbackUrl;
       }
     };
     imgEl.src = candidates[0];
+    if (imgEl.complete && imgEl.naturalWidth > 0) {
+      if (cardObj) cardObj._resolvedSrc = imgEl.src;
+      if (onReady) onReady();
+    }
+  }
+
+  // 预热单张卡片图片（含 hideOnTree 的球衣与小人专属卡），点开时零等待、不闪旧图
+  function preloadCardImage(idx) {
+    const safeIdx = (idx + cardsData.length) % cardsData.length;
+    const card = cardsData[safeIdx];
+    if (!card || card._preloading || card._resolvedSrc) return;
+    card._preloading = true;
+    const probe = new Image();
+    const fallbackUrl = ART.getPlaceholderPhotoUrl(card.theme || "memory", safeIdx);
+    setImgWithFallback(probe, card.image, fallbackUrl, card, function () {
+      card._preloadedImg = probe;
+    });
   }
 
   function populateModalCard(idx) {
     activeCardIndex = (idx + cardsData.length) % cardsData.length;
     const card = cardsData[activeCardIndex];
     const fallbackUrl = ART.getPlaceholderPhotoUrl(card.theme || "memory", activeCardIndex);
+    const seq = ++modalLoadSeq;
 
+    // 立即清空上一张残留位图，杜绝先闪旧拍立得再刷新的现象（同时禁用翻转过渡避免背面闪现）
+    elModalCardInner.style.transition = "none";
     elModalCardInner.classList.remove("is-flipped");
+    void elModalCardInner.offsetWidth;
+    elModalCardInner.style.transition = "";
+
     elModalCaption.textContent = card.caption || "2026 · Special Memory";
     elModalBackContainer.innerHTML = ART.buildPolaroidBackHtml(card);
-    setImgWithFallback(elModalPhotoImg, card.image, fallbackUrl);
+
+    elModalPhotoImg.style.opacity = "0";
+    elModalPhotoImg.removeAttribute("src");
+
+    setImgWithFallback(elModalPhotoImg, card.image, fallbackUrl, card, function () {
+      if (seq === modalLoadSeq) {
+        elModalPhotoImg.style.opacity = "1";
+      }
+    });
+
+    // 顺手预热左右相邻卡片，切换上下张也瞬间显示
+    preloadCardImage(activeCardIndex + 1);
+    preloadCardImage(activeCardIndex - 1);
   }
 
   function openCardModal(idx) {
@@ -1255,8 +1312,10 @@
       }
     }
 
+    const targetIdx = findCardIndex(cardId, cardTheme);
+    preloadCardImage(targetIdx);
     setTimeout(function () {
-      openCardModal(findCardIndex(cardId, cardTheme));
+      openCardModal(targetIdx);
     }, 520);
   }
 
@@ -1858,10 +1917,12 @@
             spec.themeTarget === "haaland" ? "is-haaland" : "is-olise",
             3000
           );
+          const targetIdx = findCardIndex(spec.cardId, spec.themeTarget);
+          preloadCardImage(targetIdx);
           if (chibiCardTimer) clearTimeout(chibiCardTimer);
           chibiCardTimer = setTimeout(function () {
             chibiCardTimer = null;
-            openCardModal(findCardIndex(spec.cardId, spec.themeTarget));
+            openCardModal(targetIdx);
           }, 740);
         } else if (spec.whisperStyle) {
           // 冥想 Haaland / 曼城围巾 = 天蓝星芒；淡定 Olise / 拜仁围巾 = 正红星芒；生日球票 = 金色彩纸
@@ -1897,7 +1958,7 @@
 
     const img = document.createElement("img");
     const fallback = ART.getPlaceholderPhotoUrl(card.theme || "memory", modalIdx);
-    setImgWithFallback(img, card.image, fallback);
+    setImgWithFallback(img, card.image, fallback, card);
     img.alt = card.caption || "Memory";
 
     const magBadge = document.createElement("span");
@@ -1961,6 +2022,13 @@
       }
     });
   });
+
+  // 趁拆信封期间在后台静默预热隐藏专属卡（小人物与球衣的拍立得），首次点击也零延迟
+  setTimeout(function () {
+    cardsData.forEach(function (_, i) {
+      preloadCardImage(i);
+    });
+  }, 800);
 
   billboards.forEach(function (item) {
     let downX = 0, downY = 0;

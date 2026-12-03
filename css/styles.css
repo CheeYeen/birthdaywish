@@ -1155,6 +1155,7 @@ html, body {
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: opacity 0.16s ease;
 }
 
 .flip-corner-badge {
