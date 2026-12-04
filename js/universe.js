@@ -2193,13 +2193,43 @@
     //    自动启用 360–2500Hz 宽频口腔“呼——”气流频谱平坦度检测！
     const HEADSET_RE = /airpods|bluetooth|headset|hands-free|buds|earphone|wireless|bt|耳机|耳麦/i;
     const BUILTIN_RE = /built-in|iphone|bottom|front|back|internal|speakerphone|手机|内置|扬声器/i;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
 
-    function attachMicStream(stream, forceHeadsetFlag) {
+    // 关键修复（首次授权必现问题）：
+    // 必须在点击按钮的同步用户手势内立刻创建并唤醒 mCtx！
+    // 否则首次弹出系统“允许麦克风”对话框耗时 1~3 秒后，在 .then() 里新建的 AudioContext 已脱离用户手势，iOS 会将其挂起导致首次极难吹灭！
+    let gestureMicCtx = null;
+    if (AudioCtx) {
+      try {
+        gestureMicCtx = new AudioCtx();
+        if (gestureMicCtx.state !== "running") {
+          gestureMicCtx.resume().catch(function () {});
+        }
+      } catch (e) {
+        gestureMicCtx = null;
+      }
+    }
+
+    function updateHeadsetHintFromStream(stream) {
+      if (!stream || wishState.phase !== "wishing") return;
+      const track = stream.getAudioTracks()[0];
+      const label = (track && track.label) || "";
+      const settings = (track && track.getSettings) ? track.getSettings() : {};
+      const sr = settings.sampleRate || (wishState.micAudioCtx && wishState.micAudioCtx.sampleRate) || 48000;
+      if (HEADSET_RE.test(label) || sr <= 24000) {
+        wishState.isHeadsetMic = true;
+        if (elWishLabel && wishState.phase === "wishing") {
+          elWishLabel.textContent = "🌬️ 轻轻「呼——」吹口气 · 或按住吹灭";
+        }
+      }
+    }
+
+    function attachMicStream(stream, reuseCtx) {
       if (wishState.phase !== "wishing" || currentMode !== "cake") {
         stream.getTracks().forEach(function (t) { t.stop(); });
+        if (reuseCtx) { try { reuseCtx.close(); } catch (e) {} }
         return;
       }
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) {
         stream.getTracks().forEach(function (t) { t.stop(); });
         return;
@@ -2207,23 +2237,25 @@
       if (wishState.micStream && wishState.micStream !== stream) {
         try { wishState.micStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
       }
-      if (wishState.micAudioCtx) {
+      if (wishState.micAudioCtx && wishState.micAudioCtx !== reuseCtx) {
         try { wishState.micAudioCtx.close(); } catch (e) {}
       }
 
-      const mCtx = new AudioCtx();
-      if (mCtx.state === "suspended") mCtx.resume();
+      const mCtx = reuseCtx || new AudioCtx();
+      if (mCtx.state !== "running") {
+        mCtx.resume().catch(function () {});
+      }
+      mCtx.onstatechange = function () {
+        if (wishState.phase === "wishing" && mCtx === wishState.micAudioCtx && (mCtx.state === "suspended" || mCtx.state === "interrupted")) {
+          mCtx.resume().catch(function () {});
+        }
+      };
+
       const src = mCtx.createMediaStreamSource(stream);
       const analyser = mCtx.createAnalyser();
       analyser.fftSize = 512;
-      analyser.smoothingTimeConstant = 0.38;
+      analyser.smoothingTimeConstant = 0.36;
       src.connect(analyser);
-
-      const track = stream.getAudioTracks()[0];
-      const label = (track && track.label) || "";
-      const settings = (track && track.getSettings) ? track.getSettings() : {};
-      const sr = settings.sampleRate || mCtx.sampleRate || 48000;
-      const isHeadset = Boolean(forceHeadsetFlag || HEADSET_RE.test(label) || sr <= 24000);
 
       wishState.micStream = stream;
       wishState.micAudioCtx = mCtx;
@@ -2233,18 +2265,38 @@
       wishState.micStartMs = performance.now();
       wishState.signalStartedMs = 0;
       wishState.calibFrames = 0;
-      wishState.baseWind = 18.0;
-      wishState.baseBreath = 10.0;
-      wishState.isHeadsetMic = isHeadset;
+      wishState.baseWind = 16.0;
+      wishState.baseBreath = 8.0;
+      wishState.isHeadsetMic = false;
       wishState.micReady = true;
 
-      if (MUSIC.setDuck) MUSIC.setDuck(true);
-
       if (elWishLabel && wishState.phase === "wishing") {
-        elWishLabel.textContent = isHeadset
-          ? "🌬️ 轻轻「呼——」吹口气 · 或按住吹灭"
-          : (ui.wishMicBlowBtn || "🌬️ 对着麦克风呼气 · 或按住吹灭");
+        elWishLabel.textContent = ui.wishMicBlowBtn || "🌬️ 对着麦克风呼气 · 或按住吹灭";
       }
+      updateHeadsetHintFromStream(stream);
+
+      // 首次授权后蓝牙从 A2DP 切到 HFP 通话模式约需 0.4~1.0 秒：延迟复检设备标签并重新唤醒音频上下文（不主动压低背景音乐，避免叠加蓝牙系统音量切换导致音乐变小）
+      [420, 950].forEach(function (ms) {
+        setTimeout(function () {
+          if (wishState.phase !== "wishing" || wishState.micStream !== stream) return;
+          if (wishState.micAudioCtx && wishState.micAudioCtx.state !== "running") {
+            wishState.micAudioCtx.resume().catch(function () {});
+          }
+          updateHeadsetHintFromStream(stream);
+          if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+            navigator.mediaDevices.enumerateDevices().then(function (devs) {
+              if (wishState.phase !== "wishing") return;
+              const hasBt = devs.some(function (d) { return d.kind === "audioinput" && HEADSET_RE.test(d.label || ""); });
+              if (hasBt) {
+                wishState.isHeadsetMic = true;
+                if (elWishLabel && wishState.phase === "wishing") {
+                  elWishLabel.textContent = "🌬️ 轻轻「呼——」吹口气 · 或按住吹灭";
+                }
+              }
+            }).catch(function () {});
+          }
+        }, ms);
+      });
     }
 
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -2253,13 +2305,15 @@
       }).then(function (stream) {
         if (wishState.phase !== "wishing" || currentMode !== "cake") {
           stream.getTracks().forEach(function (t) { t.stop(); });
+          if (gestureMicCtx) { try { gestureMicCtx.close(); } catch (e) {} }
           return;
         }
         const firstTrack = stream.getAudioTracks()[0];
         const firstLabel = (firstTrack && firstTrack.label) || "";
-        attachMicStream(stream, false);
+        attachMicStream(stream, gestureMicCtx);
+        gestureMicCtx = null;
 
-        // 如果当前拾音器是蓝牙耳机，且系统暴露了独立的机身内置麦克风，自动无缝切回机身麦
+        // 如果当前拾音器是蓝牙耳机，且系统暴露了独立的机身内置麦克风（如部分 Android），自动无缝切回机身麦
         if (HEADSET_RE.test(firstLabel) && navigator.mediaDevices.enumerateDevices) {
           navigator.mediaDevices.enumerateDevices().then(function (devices) {
             if (wishState.phase !== "wishing" || currentMode !== "cake") return;
@@ -2277,7 +2331,7 @@
             }).then(function (phoneStream) {
               const pt = phoneStream.getAudioTracks()[0];
               if (pt && !HEADSET_RE.test(pt.label || "")) {
-                attachMicStream(phoneStream, false);
+                attachMicStream(phoneStream, null);
               } else {
                 phoneStream.getTracks().forEach(function (t) { t.stop(); });
               }
@@ -2285,8 +2339,14 @@
           }).catch(function () {});
         }
       }).catch(function () {
+        if (gestureMicCtx) {
+          try { gestureMicCtx.close(); } catch (e) {}
+          gestureMicCtx = null;
+        }
         // 未授权或本地 file:// 打开时静默保持按住/轻触吹灭通道，零报错不打断氛围
       });
+    } else if (gestureMicCtx) {
+      try { gestureMicCtx.close(); } catch (e) {}
     }
   }
 
@@ -2954,6 +3014,9 @@
       let micWind = 0.0;
       let micPreview = 0.0;
       if (wishState.micReady && wishState.micAnalyser && wishState.micFreqArr) {
+        if (wishState.micAudioCtx && (wishState.micAudioCtx.state === "suspended" || wishState.micAudioCtx.state === "interrupted")) {
+          wishState.micAudioCtx.resume().catch(function () {});
+        }
         const fArr = wishState.micFreqArr;
         wishState.micAnalyser.getByteFrequencyData(fArr);
 
@@ -2996,40 +3059,44 @@
         const flatness = brMax > 6 ? (breathAvg / brMax) : 0;
         const activeRatio = activeBins / brCount;
 
-        // 等待蓝牙 HFP 握手完成出现真实音频帧后再开始 0.28 秒环境底噪校准（最多等 0.9 秒）
+        // 等待出现真实非零音频帧后再开始校准（不设短超时，防止首次权限弹窗与蓝牙 A2DP->HFP 切换期间用全 0 或爆音帧错误校准！）
         if (wishState.signalStartedMs === 0) {
-          if (lowAvg > 1.5 || brMax > 3 || (now - wishState.micStartMs) > 900) {
+          if (lowAvg > 1.2 || brMax > 2.5) {
             wishState.signalStartedMs = now;
           }
         }
 
-        if (wishState.signalStartedMs > 0 && (now - wishState.signalStartedMs) < 280) {
-          const sLow = Math.min(lowAvg, 88);
-          const sBr = Math.min(breathAvg, 48);
+        const sinceSignal = wishState.signalStartedMs > 0 ? (now - wishState.signalStartedMs) : -1;
+        if (sinceSignal >= 0 && sinceSignal < 160) {
+          // 跳过蓝牙首次切入 HFP 通话模式前 160ms 的连接瞬态电流/爆音，不纳入底噪！
+        } else if (sinceSignal >= 160 && sinceSignal < 380) {
+          // 严格限制初始底噪上限，绝不被瞬态噪声把门槛锁死在高位
+          const sLow = Math.min(lowAvg, 48);
+          const sBr = Math.min(breathAvg, 18);
           if (wishState.calibFrames === 0) {
             wishState.baseWind = sLow;
             wishState.baseBreath = sBr;
           } else {
-            wishState.baseWind = wishState.baseWind * 0.72 + sLow * 0.28;
-            wishState.baseBreath = wishState.baseBreath * 0.72 + sBr * 0.28;
+            wishState.baseWind = wishState.baseWind * 0.70 + sLow * 0.30;
+            wishState.baseBreath = wishState.baseBreath * 0.70 + sBr * 0.30;
           }
           wishState.calibFrames++;
-        } else if (wishState.signalStartedMs > 0) {
+        } else if (sinceSignal >= 380) {
           // 通道 A：机身麦克风直吹低频风压
-          const lowThreshold = Math.max(54, wishState.baseWind + 22);
-          const windDominant = (lowAvg >= midAvg + 10) || (lowAvg > 180);
+          const lowThreshold = Math.max(52, wishState.baseWind + 22);
+          const windDominant = (lowAvg >= midAvg + 10) || (lowAvg > 178);
           let directWind = 0.0;
           if (lowAvg >= lowThreshold && windDominant) {
             directWind = clamp((lowAvg - lowThreshold + 15) / 68, 0.24, 1.0);
           }
 
-          // 通道 B：蓝牙耳机 / 远距离“呼——”宽频平滑气流（区分于尖锐单音的音乐或说话共振峰）
-          const hs = wishState.isHeadsetMic;
-          const breathThreshold = Math.max(hs ? 13 : 22, wishState.baseBreath + (hs ? 7.5 : 13));
-          const isBroadbandBreath = (flatness >= (hs ? 0.33 : 0.42)) && (activeRatio >= (hs ? 0.36 : 0.45));
+          // 通道 B：统一高灵敏宽频“呼——”气流检测（即使首次授权瞬间 iOS 尚未刷新 AirPods 设备标签也同样灵敏生效！）
+          // 八音盒纯音只点亮极少数离散频点 (activeRatio < 0.24)，而人类吹气宽频摩擦声会铺满频段 (activeRatio >= 0.36)
+          const breathThreshold = Math.max(13, wishState.baseBreath + 7.5);
+          const isBroadbandBreath = (flatness >= 0.34) && (activeRatio >= 0.36);
           let breathWind = 0.0;
           if (breathAvg >= breathThreshold && isBroadbandBreath) {
-            breathWind = clamp((breathAvg - breathThreshold + 8) / (hs ? 26 : 42), 0.26, 1.0);
+            breathWind = clamp((breathAvg - breathThreshold + 8) / 26, 0.28, 1.0);
           }
 
           micWind = Math.max(directWind, breathWind);
@@ -3041,16 +3108,16 @@
             if (breathAvg > wishState.baseBreath + 4 && flatness >= 0.30) {
               micPreview = Math.max(micPreview, clamp((breathAvg - wishState.baseBreath - 4) / 22, 0, 0.45));
             }
-            // 底噪追踪：安静时较快下调，非吹气环境音时极慢跟随
+            // 底噪快速向下贴合安静环境（若刚切入蓝牙时底噪偏高，安静 0.15s 即刻自动回落到真实底噪！）
             if (lowAvg < wishState.baseWind) {
-              wishState.baseWind = wishState.baseWind * 0.92 + lowAvg * 0.08;
+              wishState.baseWind = wishState.baseWind * 0.80 + lowAvg * 0.20;
             } else if (!windDominant) {
-              wishState.baseWind = Math.min(108, wishState.baseWind * 0.992 + lowAvg * 0.008);
+              wishState.baseWind = Math.min(85, wishState.baseWind * 0.992 + lowAvg * 0.008);
             }
             if (breathAvg < wishState.baseBreath) {
-              wishState.baseBreath = wishState.baseBreath * 0.92 + breathAvg * 0.08;
+              wishState.baseBreath = wishState.baseBreath * 0.80 + breathAvg * 0.20;
             } else if (!isBroadbandBreath) {
-              wishState.baseBreath = Math.min(60, wishState.baseBreath * 0.992 + breathAvg * 0.008);
+              wishState.baseBreath = Math.min(36, wishState.baseBreath * 0.992 + breathAvg * 0.008);
             }
           }
         }

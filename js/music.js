@@ -97,8 +97,14 @@ window.MusicBox = (function () {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
       ctx = new AudioCtx();
+      // iOS 弹出麦克风权限框或蓝牙切换 A2DP/HFP 通话路由时会短暂把音乐 AudioContext 置为 interrupted，自动恢复确保音量不掉、不中断
+      ctx.onstatechange = function () {
+        if (!isMuted && isPlaying && ctx && (ctx.state === "suspended" || ctx.state === "interrupted")) {
+          ctx.resume().catch(function () {});
+        }
+      };
 
-      const cfgVol = (window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 0.95;
+      const cfgVol = (window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 1.0;
 
       masterGain = ctx.createGain();
       masterGain.gain.value = 1.0;
@@ -108,20 +114,20 @@ window.MusicBox = (function () {
       duckGain.gain.value = 1.0;
       duckGain.connect(masterGain);
 
-      // 柔和动态压缩增亮：让手机外放音量饱满响亮约 2.5 倍，同时戴耳机听多音和弦也绝不爆音！
+      // 母带级响度增益 + 防削波限幅器：把单音与伴奏推高到手机扬声器黄金响度区间 (-1 dBFS)，同时和弦绝不破音！
       compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.setValueAtTime(-16, ctx.currentTime);
-      compressor.knee.setValueAtTime(16, ctx.currentTime);
-      compressor.ratio.setValueAtTime(3.2, ctx.currentTime);
-      compressor.attack.setValueAtTime(0.003, ctx.currentTime);
-      compressor.release.setValueAtTime(0.16, ctx.currentTime);
+      compressor.threshold.setValueAtTime(-6, ctx.currentTime);
+      compressor.knee.setValueAtTime(8, ctx.currentTime);
+      compressor.ratio.setValueAtTime(12, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.002, ctx.currentTime);
+      compressor.release.setValueAtTime(0.12, ctx.currentTime);
       compressor.connect(duckGain);
 
       dryGain = ctx.createGain();
-      dryGain.gain.value = cfgVol * 0.92;
+      dryGain.gain.value = cfgVol * 1.75;
 
       wetGain = ctx.createGain();
-      wetGain.gain.value = cfgVol * 0.40;
+      wetGain.gain.value = cfgVol * 0.72;
 
       convolver = ctx.createConvolver();
       convolver.buffer = createVelvetReverbImpulse(ctx, 1.45);
@@ -130,8 +136,8 @@ window.MusicBox = (function () {
       convolver.connect(wetGain);
       wetGain.connect(compressor);
     }
-    if (ctx.state === "suspended") {
-      ctx.resume();
+    if (ctx.state === "suspended" || ctx.state === "interrupted") {
+      ctx.resume().catch(function () {});
     }
     return ctx;
   }
@@ -146,17 +152,17 @@ window.MusicBox = (function () {
     oscMain.type = "sine";
     oscMain.frequency.setValueAtTime(freq, startTime);
 
-    const peak = velocity * 0.52;
+    const peak = velocity * 0.78;
     gMain.gain.setValueAtTime(0.0001, startTime);
-    gMain.gain.linearRampToValueAtTime(peak, startTime + 0.0028);
-    gMain.gain.exponentialRampToValueAtTime(peak * 0.30, startTime + 0.15);
-    gMain.gain.exponentialRampToValueAtTime(0.0004, startTime + 0.96);
+    gMain.gain.linearRampToValueAtTime(peak, startTime + 0.003);
+    gMain.gain.exponentialRampToValueAtTime(peak * 0.50, startTime + 0.22);
+    gMain.gain.exponentialRampToValueAtTime(0.0005, startTime + 1.08);
 
     oscMain.connect(gMain);
     gMain.connect(dryGain);
     gMain.connect(convolver);
     oscMain.start(startTime);
-    oscMain.stop(startTime + 1.00);
+    oscMain.stop(startTime + 1.12);
 
     // 1.5 低八度木质共鸣箱暖音（大幅提升手机扬声器外放的响度与实体存在感！）
     const oscWarm = ctx.createOscillator();
@@ -164,29 +170,29 @@ window.MusicBox = (function () {
     oscWarm.type = "triangle";
     oscWarm.frequency.setValueAtTime(freq * 0.5, startTime);
     gWarm.gain.setValueAtTime(0.0001, startTime);
-    gWarm.gain.linearRampToValueAtTime(velocity * 0.16, startTime + 0.004);
-    gWarm.gain.exponentialRampToValueAtTime(0.0003, startTime + 0.42);
+    gWarm.gain.linearRampToValueAtTime(velocity * 0.28, startTime + 0.004);
+    gWarm.gain.exponentialRampToValueAtTime(0.0004, startTime + 0.50);
     oscWarm.connect(gWarm);
     gWarm.connect(dryGain);
     oscWarm.start(startTime);
-    oscWarm.stop(startTime + 0.45);
+    oscWarm.stop(startTime + 0.54);
     activeNodes.push(oscWarm);
 
-    // 2. 高八度水晶泛音（赋予晶莹剔透感）
+    // 2. 高八度水晶泛音（精准落在手机扬声器最敏感的 2~3kHz 穿透频段，外放清亮透彻）
     const oscOct = ctx.createOscillator();
     const gOct = ctx.createGain();
     oscOct.type = "sine";
     oscOct.frequency.setValueAtTime(freq * 2.0, startTime);
 
     gOct.gain.setValueAtTime(0.0001, startTime);
-    gOct.gain.linearRampToValueAtTime(velocity * 0.085, startTime + 0.002);
-    gOct.gain.exponentialRampToValueAtTime(0.0003, startTime + 0.24);
+    gOct.gain.linearRampToValueAtTime(velocity * 0.18, startTime + 0.002);
+    gOct.gain.exponentialRampToValueAtTime(0.0004, startTime + 0.32);
 
     oscOct.connect(gOct);
     gOct.connect(dryGain);
     gOct.connect(convolver);
     oscOct.start(startTime);
-    oscOct.stop(startTime + 0.26);
+    oscOct.stop(startTime + 0.35);
 
     // 3. 机械音梳金属拨齿瞬态泛音 (5.41 倍非整倍频，仅持续 32ms，还原真实八音盒“叮”的金属敲击质感！)
     if (freq * 5.41 < 16000) {
