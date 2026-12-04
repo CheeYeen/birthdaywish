@@ -12,6 +12,8 @@
 window.MusicBox = (function () {
   let ctx = null;
   let masterGain = null;
+  let duckGain = null;
+  let compressor = null;
   let dryGain = null;
   let wetGain = null;
   let convolver = null;
@@ -96,24 +98,37 @@ window.MusicBox = (function () {
       if (!AudioCtx) return null;
       ctx = new AudioCtx();
 
-      const cfgVol = (window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 0.65;
+      const cfgVol = (window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 0.95;
 
       masterGain = ctx.createGain();
       masterGain.gain.value = 1.0;
       masterGain.connect(ctx.destination);
 
+      duckGain = ctx.createGain();
+      duckGain.gain.value = 1.0;
+      duckGain.connect(masterGain);
+
+      // 柔和动态压缩增亮：让手机外放音量饱满响亮约 2.5 倍，同时戴耳机听多音和弦也绝不爆音！
+      compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-16, ctx.currentTime);
+      compressor.knee.setValueAtTime(16, ctx.currentTime);
+      compressor.ratio.setValueAtTime(3.2, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.003, ctx.currentTime);
+      compressor.release.setValueAtTime(0.16, ctx.currentTime);
+      compressor.connect(duckGain);
+
       dryGain = ctx.createGain();
-      dryGain.gain.value = cfgVol * 0.52;
+      dryGain.gain.value = cfgVol * 0.92;
 
       wetGain = ctx.createGain();
-      wetGain.gain.value = cfgVol * 0.24;
+      wetGain.gain.value = cfgVol * 0.40;
 
       convolver = ctx.createConvolver();
       convolver.buffer = createVelvetReverbImpulse(ctx, 1.45);
 
-      dryGain.connect(masterGain);
+      dryGain.connect(compressor);
       convolver.connect(wetGain);
-      wetGain.connect(masterGain);
+      wetGain.connect(compressor);
     }
     if (ctx.state === "suspended") {
       ctx.resume();
@@ -131,17 +146,31 @@ window.MusicBox = (function () {
     oscMain.type = "sine";
     oscMain.frequency.setValueAtTime(freq, startTime);
 
-    const peak = velocity * 0.34;
+    const peak = velocity * 0.52;
     gMain.gain.setValueAtTime(0.0001, startTime);
     gMain.gain.linearRampToValueAtTime(peak, startTime + 0.0028);
-    gMain.gain.exponentialRampToValueAtTime(peak * 0.26, startTime + 0.13);
-    gMain.gain.exponentialRampToValueAtTime(0.0004, startTime + 0.92);
+    gMain.gain.exponentialRampToValueAtTime(peak * 0.30, startTime + 0.15);
+    gMain.gain.exponentialRampToValueAtTime(0.0004, startTime + 0.96);
 
     oscMain.connect(gMain);
     gMain.connect(dryGain);
     gMain.connect(convolver);
     oscMain.start(startTime);
-    oscMain.stop(startTime + 0.96);
+    oscMain.stop(startTime + 1.00);
+
+    // 1.5 低八度木质共鸣箱暖音（大幅提升手机扬声器外放的响度与实体存在感！）
+    const oscWarm = ctx.createOscillator();
+    const gWarm = ctx.createGain();
+    oscWarm.type = "triangle";
+    oscWarm.frequency.setValueAtTime(freq * 0.5, startTime);
+    gWarm.gain.setValueAtTime(0.0001, startTime);
+    gWarm.gain.linearRampToValueAtTime(velocity * 0.16, startTime + 0.004);
+    gWarm.gain.exponentialRampToValueAtTime(0.0003, startTime + 0.42);
+    oscWarm.connect(gWarm);
+    gWarm.connect(dryGain);
+    oscWarm.start(startTime);
+    oscWarm.stop(startTime + 0.45);
+    activeNodes.push(oscWarm);
 
     // 2. 高八度水晶泛音（赋予晶莹剔透感）
     const oscOct = ctx.createOscillator();
@@ -382,10 +411,25 @@ window.MusicBox = (function () {
     }
   }
 
+  // 许愿吹蜡烛期间轻柔压低背景音乐，防止手机外放干扰麦克风收音，吹灭瞬间恢复满音量
+  function setDuck(ducked) {
+    const baseVol = (window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 0.95;
+    if (htmlAudio) {
+      htmlAudio.volume = ducked ? (baseVol * 0.28) : baseVol;
+    }
+    if (ctx && duckGain) {
+      const now = ctx.currentTime;
+      duckGain.gain.cancelScheduledValues(now);
+      duckGain.gain.setValueAtTime(duckGain.gain.value, now);
+      duckGain.gain.linearRampToValueAtTime(ducked ? 0.28 : 1.0, now + 0.18);
+    }
+  }
+
   return {
     start: start,
     stop: stop,
     toggle: toggle,
+    setDuck: setDuck,
     playSparkleChime: playSparkleChime,
     playCharmBounce: playCharmBounce,
     playWishGranted: playWishGranted,
