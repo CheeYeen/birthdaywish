@@ -2246,7 +2246,7 @@
         mCtx.resume().catch(function () {});
       }
       mCtx.onstatechange = function () {
-        if (wishState.phase === "wishing" && mCtx === wishState.micAudioCtx && (mCtx.state === "suspended" || mCtx.state === "interrupted")) {
+        if (!document.hidden && wishState.phase === "wishing" && mCtx === wishState.micAudioCtx && (mCtx.state === "suspended" || mCtx.state === "interrupted")) {
           mCtx.resume().catch(function () {});
         }
       };
@@ -2274,6 +2274,8 @@
         elWishLabel.textContent = ui.wishMicBlowBtn || "🌬️ 对着麦克风呼气 · 或按住吹灭";
       }
       updateHeadsetHintFromStream(stream);
+      // 授权后浏览器才给出设备名：此时重新判断是否连着蓝牙耳机，切换音乐音量档位
+      if (MUSIC.refreshOutputRoute) MUSIC.refreshOutputRoute();
 
       // 首次授权后蓝牙从 A2DP 切到 HFP 通话模式约需 0.4~1.0 秒：延迟复检设备标签并重新唤醒音频上下文（不主动压低背景音乐，避免叠加蓝牙系统音量切换导致音乐变小）
       [420, 950].forEach(function (ms) {
@@ -2283,6 +2285,7 @@
             wishState.micAudioCtx.resume().catch(function () {});
           }
           updateHeadsetHintFromStream(stream);
+          if (MUSIC.refreshOutputRoute) MUSIC.refreshOutputRoute();
           if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
             navigator.mediaDevices.enumerateDevices().then(function (devs) {
               if (wishState.phase !== "wishing") return;
@@ -3013,6 +3016,7 @@
     if (wishState.phase === "wishing" && wishState.candlesLit && currentMode === "cake") {
       let micWind = 0.0;
       let micPreview = 0.0;
+      let micFromBreath = false;
       if (wishState.micReady && wishState.micAnalyser && wishState.micFreqArr) {
         if (wishState.micAudioCtx && (wishState.micAudioCtx.state === "suspended" || wishState.micAudioCtx.state === "interrupted")) {
           wishState.micAudioCtx.resume().catch(function () {});
@@ -3090,16 +3094,24 @@
             directWind = clamp((lowAvg - lowThreshold + 15) / 68, 0.24, 1.0);
           }
 
-          // 通道 B：统一高灵敏宽频“呼——”气流检测（即使首次授权瞬间 iOS 尚未刷新 AirPods 设备标签也同样灵敏生效！）
-          // 八音盒纯音只点亮极少数离散频点 (activeRatio < 0.24)，而人类吹气宽频摩擦声会铺满频段 (activeRatio >= 0.36)
-          const breathThreshold = Math.max(13, wishState.baseBreath + 7.5);
-          const isBroadbandBreath = (flatness >= 0.34) && (activeRatio >= 0.36);
+          // 通道 B：宽频“呼——”气流检测（蓝牙耳麦主要靠这一路）
+          // 八音盒纯音只点亮极少数离散频点，而人类吹气宽频摩擦声会铺满频段。
+          // 蓝牙耳麦离嘴近、自带增益，门槛要明显更高，避免呼吸 / 说话 / 环境声误吹灭
+          const onHeadset = wishState.isHeadsetMic || !!MUSIC.headphoneMode;
+          const breathThreshold = onHeadset
+            ? Math.max(30, wishState.baseBreath + 18)
+            : Math.max(20, wishState.baseBreath + 12);
+          const isBroadbandBreath = onHeadset
+            ? (flatness >= 0.45) && (activeRatio >= 0.55)
+            : (flatness >= 0.40) && (activeRatio >= 0.46);
           let breathWind = 0.0;
           if (breathAvg >= breathThreshold && isBroadbandBreath) {
-            breathWind = clamp((breathAvg - breathThreshold + 8) / 26, 0.28, 1.0);
+            breathWind = clamp((breathAvg - breathThreshold + 4) / 32, 0.20, 1.0);
           }
 
           micWind = Math.max(directWind, breathWind);
+          // 只靠气流通道触发时进度涨得更慢：需要持续吹约 1 秒以上，短促的呼吸声不会吹灭
+          micFromBreath = breathWind > directWind;
 
           if (micWind <= 0) {
             if (lowAvg > wishState.baseWind + 9) {
@@ -3130,9 +3142,13 @@
       wishState.windForce += (Math.max(activeWind, micPreview) - wishState.windForce) * 0.28;
 
       if (activeWind > 0.15) {
-        wishState.blowProgress = Math.min(1.0, wishState.blowProgress + (0.016 + activeWind * 0.022));
+        const breathOnly = micFromBreath && holdWind === 0 && gustWind === 0;
+        const step = breathOnly ? (0.008 + activeWind * 0.010) : (0.016 + activeWind * 0.022);
+        wishState.blowProgress = Math.min(1.0, wishState.blowProgress + step);
       } else {
-        wishState.blowProgress = Math.max(0.0, wishState.blowProgress - 0.02);
+        // 蓝牙耳麦停吹后进度回落更快，零碎的气声不会累积
+        const decay = (wishState.isHeadsetMic || MUSIC.headphoneMode) ? 0.035 : 0.02;
+        wishState.blowProgress = Math.max(0.0, wishState.blowProgress - decay);
       }
 
       if (elWishFill) {

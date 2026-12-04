@@ -23,6 +23,127 @@ window.MusicBox = (function () {
   let loopTimer = null;
   let activeNodes = [];
   let htmlAudio = null;
+  let routeGain = null;
+  let presenceEq = null;
+  let outTrim = null;
+  let pausedByHidden = false;
+  let headphoneMode = false;
+
+  // 两套输出响度：手机外放要够响，蓝牙/有线耳机要回到原版音量（避免太大声刺耳）
+  const ROUTE_PRESETS = {
+    speaker:   { gain: 36.0, eqDb: 6.0, threshold: -8, knee: 2, ratio: 20, release: 0.35, trim: 0.95, htmlVol: 1.0 },
+    headphone: { gain: 1.6,  eqDb: 0.0, threshold: -1,  knee: 0, ratio: 2,  release: 0.20, trim: 1.00, htmlVol: 0.45 }
+  };
+
+  // 蓝牙 / 有线耳机设备名（排除 Android 机身自带的 "Headset earpiece" / "Speakerphone"）
+  const HEADPHONE_RE = /airpods|beats|bluetooth|headset|headphone|hands-?free|buds|earphone|wireless|耳机|耳麦|\bbt\b/i;
+  const BUILTIN_RE = /earpiece|speakerphone|built-in|internal|iphone|内置|扬声器|听筒/i;
+
+  function isHeadphoneLabel(label) {
+    return !!label && HEADPHONE_RE.test(label) && !BUILTIN_RE.test(label);
+  }
+
+  function applyRouteSettings(immediate) {
+    if (!ctx || !routeGain) return;
+    const p = headphoneMode ? ROUTE_PRESETS.headphone : ROUTE_PRESETS.speaker;
+    const t = ctx.currentTime;
+    if (immediate) {
+      routeGain.gain.setValueAtTime(p.gain, t);
+      presenceEq.gain.setValueAtTime(p.eqDb, t);
+      outTrim.gain.setValueAtTime(p.trim, t);
+    } else {
+      [[routeGain.gain, p.gain], [presenceEq.gain, p.eqDb], [outTrim.gain, p.trim]].forEach(function (pair) {
+        pair[0].cancelScheduledValues(t);
+        pair[0].setTargetAtTime(pair[1], t, 0.12);
+      });
+    }
+    compressor.threshold.setValueAtTime(p.threshold, t);
+    compressor.knee.setValueAtTime(p.knee, t);
+    compressor.ratio.setValueAtTime(p.ratio, t);
+    compressor.release.setValueAtTime(p.release, t);
+  }
+
+  function setHeadphoneMode(on) {
+    on = !!on;
+    if (on === headphoneMode) return;
+    headphoneMode = on;
+    applyRouteSettings(false);
+    if (htmlAudio) {
+      const baseVol = (window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 0.65;
+      htmlAudio.volume = Math.min(1, baseVol * (on ? ROUTE_PRESETS.headphone.htmlVol : ROUTE_PRESETS.speaker.htmlVol));
+    }
+  }
+
+  // 尽力检测当前是否连着耳机：浏览器只有在授权过麦克风后才给出设备名（iOS 未授权前无法判断，默认按外放处理）
+  function refreshOutputRoute() {
+    const md = navigator.mediaDevices;
+    if (!md || !md.enumerateDevices) return;
+    md.enumerateDevices().then(function (devs) {
+      const audioDevs = devs.filter(function (d) { return d.kind === "audiooutput" || d.kind === "audioinput"; });
+      const hasLabels = audioDevs.some(function (d) { return !!d.label; });
+      if (!hasLabels) return; // 未授权，保持当前模式
+      const outs = audioDevs.filter(function (d) { return d.kind === "audiooutput"; });
+      let found;
+      if (outs.length > 0 && outs.some(function (d) { return !!d.label; })) {
+        // Chrome 等提供输出设备列表：看默认输出设备
+        const def = outs.find(function (d) { return d.deviceId === "default"; }) || outs[0];
+        found = isHeadphoneLabel(def.label);
+      } else {
+        // iOS Safari 不列输出设备：有蓝牙/有线耳麦输入即视为耳机在用
+        found = audioDevs.some(function (d) { return isHeadphoneLabel(d.label); });
+      }
+      setHeadphoneMode(found);
+    }).catch(function () {});
+  }
+
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener("devicechange", refreshOutputRoute);
+  }
+  refreshOutputRoute();
+
+  // 切到别的 App / 别的标签页 / 锁屏：音乐立即暂停；回到网页后自动接着播放
+  function pauseForHidden() {
+    if (!isPlaying && !(htmlAudio && !htmlAudio.paused)) {
+      if (ctx && ctx.state === "running") ctx.suspend().catch(function () {});
+      return;
+    }
+    pausedByHidden = true;
+    isPlaying = false;
+    clearTimeout(loopTimer);
+    clearScheduledNodes();
+    if (htmlAudio) htmlAudio.pause();
+    if (ctx && masterGain) {
+      const now = ctx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setValueAtTime(0.0, now);
+      ctx.suspend().catch(function () {});
+    }
+  }
+
+  function resumeAfterHidden() {
+    if (document.hidden) return;
+    if (!pausedByHidden) {
+      if (isPlaying && !isMuted && ctx && ctx.state !== "running") ctx.resume().catch(function () {});
+      return;
+    }
+    pausedByHidden = false;
+    if (!isMuted) start();
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) pauseForHidden();
+    else resumeAfterHidden();
+  });
+  window.addEventListener("pagehide", pauseForHidden);
+  window.addEventListener("pageshow", resumeAfterHidden);
+
+  // iOS 回到页面时若不允许自动恢复 AudioContext，第一次触摸屏幕时补唤醒
+  function unlockOnGesture() {
+    if (document.hidden || isMuted || !isPlaying || !ctx) return;
+    if (ctx.state !== "running") ctx.resume().catch(function () {});
+  }
+  document.addEventListener("touchend", unlockOnGesture, true);
+  document.addEventListener("click", unlockOnGesture, true);
 
   // C 大调清脆高八度水晶八音盒音阶频率表
   const NOTE_FREQ = {
@@ -99,44 +220,71 @@ window.MusicBox = (function () {
       ctx = new AudioCtx();
       // iOS 弹出麦克风权限框或蓝牙切换 A2DP/HFP 通话路由时会短暂把音乐 AudioContext 置为 interrupted，自动恢复确保音量不掉、不中断
       ctx.onstatechange = function () {
-        if (!isMuted && isPlaying && ctx && (ctx.state === "suspended" || ctx.state === "interrupted")) {
+        if (!document.hidden && !isMuted && isPlaying && ctx && (ctx.state === "suspended" || ctx.state === "interrupted")) {
           ctx.resume().catch(function () {});
         }
       };
 
-      const cfgVol = (window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 1.0;
+      const cfgVol = (window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 0.65;
 
       masterGain = ctx.createGain();
       masterGain.gain.value = 1.0;
       masterGain.connect(ctx.destination);
 
+      // 最末端软削波保险：只在 -1.4 dBFS 以上起作用，挡住限幅器起音瞬间的过冲，外放绝不爆音
+      const safetyClip = ctx.createWaveShaper();
+      const curveLen = 2048;
+      const curve = new Float32Array(curveLen);
+      for (let i = 0; i < curveLen; i++) {
+        const x = (i / (curveLen - 1)) * 2 - 1;
+        const ax = Math.abs(x);
+        const y = ax <= 0.85 ? ax : 0.85 + 0.13 * Math.tanh((ax - 0.85) / 0.13);
+        curve[i] = x < 0 ? -y : y;
+      }
+      safetyClip.curve = curve;
+      safetyClip.oversample = "2x";
+      safetyClip.connect(masterGain);
+
       duckGain = ctx.createGain();
       duckGain.gain.value = 1.0;
-      duckGain.connect(masterGain);
+      duckGain.connect(safetyClip);
 
-      // 母带级响度增益 + 防削波限幅器：把单音与伴奏推高到手机扬声器黄金响度区间 (-1 dBFS)，同时和弦绝不破音！
+      // 输出路由母带链：routeGain → presenceEq → compressor
+      // 手机外放：大幅推高 + 2.6kHz 清亮穿透增益 + 限幅器（不破音）
+      // 蓝牙/有线耳机：回到原版八音盒的音量，几乎不压缩
+      outTrim = ctx.createGain();
+      outTrim.connect(duckGain);
+
       compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.setValueAtTime(-6, ctx.currentTime);
-      compressor.knee.setValueAtTime(8, ctx.currentTime);
-      compressor.ratio.setValueAtTime(12, ctx.currentTime);
-      compressor.attack.setValueAtTime(0.002, ctx.currentTime);
-      compressor.release.setValueAtTime(0.12, ctx.currentTime);
-      compressor.connect(duckGain);
+      compressor.attack.setValueAtTime(0.001, ctx.currentTime);
+      compressor.connect(outTrim);
 
+      presenceEq = ctx.createBiquadFilter();
+      presenceEq.type = "peaking";
+      presenceEq.frequency.setValueAtTime(2600, ctx.currentTime);
+      presenceEq.Q.setValueAtTime(0.8, ctx.currentTime);
+      presenceEq.connect(compressor);
+
+      routeGain = ctx.createGain();
+      routeGain.connect(presenceEq);
+
+      applyRouteSettings(true);
+
+      // 原版八音盒干/湿比例
       dryGain = ctx.createGain();
-      dryGain.gain.value = cfgVol * 1.75;
+      dryGain.gain.value = cfgVol * 0.52;
 
       wetGain = ctx.createGain();
-      wetGain.gain.value = cfgVol * 0.72;
+      wetGain.gain.value = cfgVol * 0.24;
 
       convolver = ctx.createConvolver();
       convolver.buffer = createVelvetReverbImpulse(ctx, 1.45);
 
-      dryGain.connect(compressor);
+      dryGain.connect(routeGain);
       convolver.connect(wetGain);
-      wetGain.connect(compressor);
+      wetGain.connect(routeGain);
     }
-    if (ctx.state === "suspended" || ctx.state === "interrupted") {
+    if (!document.hidden && (ctx.state === "suspended" || ctx.state === "interrupted")) {
       ctx.resume().catch(function () {});
     }
     return ctx;
@@ -152,47 +300,33 @@ window.MusicBox = (function () {
     oscMain.type = "sine";
     oscMain.frequency.setValueAtTime(freq, startTime);
 
-    const peak = velocity * 0.78;
+    const peak = velocity * 0.34;
     gMain.gain.setValueAtTime(0.0001, startTime);
-    gMain.gain.linearRampToValueAtTime(peak, startTime + 0.003);
-    gMain.gain.exponentialRampToValueAtTime(peak * 0.50, startTime + 0.22);
-    gMain.gain.exponentialRampToValueAtTime(0.0005, startTime + 1.08);
+    gMain.gain.linearRampToValueAtTime(peak, startTime + 0.0028);
+    gMain.gain.exponentialRampToValueAtTime(peak * 0.26, startTime + 0.13);
+    gMain.gain.exponentialRampToValueAtTime(0.0004, startTime + 0.92);
 
     oscMain.connect(gMain);
     gMain.connect(dryGain);
     gMain.connect(convolver);
     oscMain.start(startTime);
-    oscMain.stop(startTime + 1.12);
+    oscMain.stop(startTime + 0.96);
 
-    // 1.5 低八度木质共鸣箱暖音（大幅提升手机扬声器外放的响度与实体存在感！）
-    const oscWarm = ctx.createOscillator();
-    const gWarm = ctx.createGain();
-    oscWarm.type = "triangle";
-    oscWarm.frequency.setValueAtTime(freq * 0.5, startTime);
-    gWarm.gain.setValueAtTime(0.0001, startTime);
-    gWarm.gain.linearRampToValueAtTime(velocity * 0.28, startTime + 0.004);
-    gWarm.gain.exponentialRampToValueAtTime(0.0004, startTime + 0.50);
-    oscWarm.connect(gWarm);
-    gWarm.connect(dryGain);
-    oscWarm.start(startTime);
-    oscWarm.stop(startTime + 0.54);
-    activeNodes.push(oscWarm);
-
-    // 2. 高八度水晶泛音（精准落在手机扬声器最敏感的 2~3kHz 穿透频段，外放清亮透彻）
+    // 2. 高八度水晶泛音（赋予晶莹剔透感）
     const oscOct = ctx.createOscillator();
     const gOct = ctx.createGain();
     oscOct.type = "sine";
     oscOct.frequency.setValueAtTime(freq * 2.0, startTime);
 
     gOct.gain.setValueAtTime(0.0001, startTime);
-    gOct.gain.linearRampToValueAtTime(velocity * 0.18, startTime + 0.002);
-    gOct.gain.exponentialRampToValueAtTime(0.0004, startTime + 0.32);
+    gOct.gain.linearRampToValueAtTime(velocity * 0.085, startTime + 0.002);
+    gOct.gain.exponentialRampToValueAtTime(0.0003, startTime + 0.24);
 
     oscOct.connect(gOct);
     gOct.connect(dryGain);
     gOct.connect(convolver);
     oscOct.start(startTime);
-    oscOct.stop(startTime + 0.35);
+    oscOct.stop(startTime + 0.26);
 
     // 3. 机械音梳金属拨齿瞬态泛音 (5.41 倍非整倍频，仅持续 32ms，还原真实八音盒“叮”的金属敲击质感！)
     if (freq * 5.41 < 16000) {
@@ -364,8 +498,9 @@ window.MusicBox = (function () {
       if (!htmlAudio) {
         htmlAudio = new Audio(customMp3);
         htmlAudio.loop = true;
-        htmlAudio.volume = (window.BIRTHDAY_CONFIG.music.volume || 0.65);
       }
+      htmlAudio.volume = Math.min(1, (window.BIRTHDAY_CONFIG.music.volume || 0.65) *
+        (headphoneMode ? ROUTE_PRESETS.headphone.htmlVol : ROUTE_PRESETS.speaker.htmlVol));
       htmlAudio.play().catch(function () {});
       isPlaying = true;
       return true;
@@ -419,7 +554,8 @@ window.MusicBox = (function () {
 
   // 许愿吹蜡烛期间轻柔压低背景音乐，防止手机外放干扰麦克风收音，吹灭瞬间恢复满音量
   function setDuck(ducked) {
-    const baseVol = (window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 0.95;
+    const baseVol = Math.min(1, ((window.BIRTHDAY_CONFIG && window.BIRTHDAY_CONFIG.music && window.BIRTHDAY_CONFIG.music.volume) || 0.65) *
+      (headphoneMode ? ROUTE_PRESETS.headphone.htmlVol : ROUTE_PRESETS.speaker.htmlVol));
     if (htmlAudio) {
       htmlAudio.volume = ducked ? (baseVol * 0.28) : baseVol;
     }
@@ -436,6 +572,9 @@ window.MusicBox = (function () {
     stop: stop,
     toggle: toggle,
     setDuck: setDuck,
+    setHeadphoneMode: setHeadphoneMode,
+    refreshOutputRoute: refreshOutputRoute,
+    get headphoneMode() { return headphoneMode; },
     playSparkleChime: playSparkleChime,
     playCharmBounce: playCharmBounce,
     playWishGranted: playWishGranted,
